@@ -1,7 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { ApiError, cancelTimeOff, requestTimeOff, savePortalAvailability, type AvailabilitySubmission } from "@/lib/api";
+import { redirect } from "next/navigation";
+import {
+  ApiError,
+  answerCoverRequest,
+  callOut,
+  cancelTimeOff,
+  requestTimeOff,
+  savePortalAvailability,
+  type AvailabilitySubmission,
+} from "@/lib/api";
 import { runAvailabilitySave, type SaveAvailabilityResult } from "@/lib/save-availability";
 
 const SOMETHING_WRONG = "Couldn't save — check your signal and try again.";
@@ -29,6 +38,32 @@ export async function requestTimeOffAction(token: string, _: TimeOffFormState, f
   }
   revalidatePath(`/s/${token}`);
   return { ok: true };
+}
+
+export interface SimpleState {
+  ok?: boolean;
+  message?: string;
+  error?: string;
+}
+
+export async function callOutAction(token: string, shiftId: number, _: SimpleState, form: FormData): Promise<SimpleState> {
+  try {
+    await callOut(token, shiftId, String(form.get("reason") ?? "").trim());
+  } catch (e) {
+    return { error: e instanceof ApiError && e.status < 500 ? e.message : SOMETHING_WRONG };
+  }
+  // The shift leaves their list, so confirm at page level rather than inside the (now gone) row.
+  redirect(`/s/${token}?called_out=1`);
+}
+
+export async function answerCoverAction(token: string, requestId: number, answer: "yes" | "no"): Promise<SimpleState> {
+  try {
+    const res = await answerCoverRequest(token, requestId, answer);
+    // No revalidate: the card stays to show the answer; the shift list updates on next visit.
+    return { ok: res.outcome === "yes" || res.outcome === "no", message: res.message };
+  } catch (e) {
+    return { error: e instanceof ApiError && e.status < 500 ? e.message : SOMETHING_WRONG };
+  }
 }
 
 export async function cancelTimeOffAction(token: string, id: number) {

@@ -1,4 +1,5 @@
 import { SettingsForm } from "@/components/layout/SettingsForm";
+import { TextSimulator } from "@/components/layout/TextSimulator";
 import { listMessages, type SentMessage } from "@/lib/api";
 import { requireUser } from "@/lib/session";
 
@@ -8,6 +9,10 @@ const TYPE_LABEL: Record<SentMessage["type"], string> = {
   schedule_published: "Rota",
   schedule_updated: "Rota change",
   reminder: "Reminder",
+  cover_request: "Cover request",
+  cover_update: "Cover update",
+  owner_alert: "To you",
+  reply: "Reply",
 };
 
 const STATUS_STYLE: Record<SentMessage["status"], string> = {
@@ -28,6 +33,8 @@ export default async function SettingsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <SettingsForm me={me} />
       </section>
+
+      {process.env.NODE_ENV !== "production" && <TextSimulator />}
 
       <section id="messages" className="space-y-4" aria-labelledby="messages-heading">
         <div>

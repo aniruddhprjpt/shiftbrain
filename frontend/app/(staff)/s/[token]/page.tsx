@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
 import { AvailabilityForm } from "@/components/staff/AvailabilityForm";
+import { CoverRequestCard } from "@/components/staff/CoverRequestCard";
+import { ShiftCallout } from "@/components/staff/ShiftCallout";
 import { TimeOffSection } from "@/components/staff/TimeOffSection";
-import { ApiError, getPortal, getPortalAvailability, listPortalShifts, listPortalTimeOff } from "@/lib/api";
-import { formatDayFull, formatTime } from "@/lib/format";
+import { ApiError, getPortal, getPortalAvailability, listCoverRequests, listPortalShifts, listPortalTimeOff } from "@/lib/api";
 import { saveAvailabilityAction } from "./actions";
 
-export const metadata: Metadata = { title: "Your availability", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Your shifts", robots: { index: false, follow: false } };
 
-export default async function StaffPortalPage({ params, searchParams }: { params: { token: string }; searchParams: { week?: string } }) {
+export default async function StaffPortalPage({
+  params,
+  searchParams,
+}: {
+  params: { token: string };
+  searchParams: { week?: string; called_out?: string };
+}) {
   let data;
   try {
     data = await Promise.all([
@@ -15,6 +22,7 @@ export default async function StaffPortalPage({ params, searchParams }: { params
       getPortalAvailability(params.token, searchParams.week),
       listPortalTimeOff(params.token),
       listPortalShifts(params.token),
+      listCoverRequests(params.token),
     ]);
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) {
@@ -25,13 +33,28 @@ export default async function StaffPortalPage({ params, searchParams }: { params
     }
     return <Message title="Couldn't load your page" body="Check your signal and refresh the page." />;
   }
-  const [staff, week, timeOff, shifts] = data;
+  const [staff, week, timeOff, shifts, coverRequests] = data;
   const firstName = staff.name.split(" ")[0] ?? staff.name;
 
   return (
     <main className="mx-auto max-w-md px-4 pt-6">
       <p className="text-sm font-medium text-ink-muted">{staff.business_name}</p>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">Hi {firstName} 👋</h1>
+
+      {searchParams.called_out === "1" && (
+        <div role="status" className="card mt-6 border-l-4 border-success p-4">
+          <p className="font-medium">Thanks for letting us know.</p>
+          <p className="mt-1 text-[15px] text-ink-muted">We&apos;re finding someone to cover, and your manager can see it on the rota. We&apos;ll text you when it&apos;s sorted.</p>
+        </div>
+      )}
+
+      {coverRequests.length > 0 && (
+        <ul className="mt-6 space-y-3">
+          {coverRequests.map((r) => (
+            <CoverRequestCard key={r.id} token={params.token} request={r} />
+          ))}
+        </ul>
+      )}
 
       {shifts.length > 0 && (
         <section aria-labelledby="shifts-heading" className="mt-6">
@@ -40,13 +63,7 @@ export default async function StaffPortalPage({ params, searchParams }: { params
           </h2>
           <ul className="mt-3 space-y-2">
             {shifts.slice(0, 7).map((s) => (
-              <li key={`${s.date}-${s.start_time}`} className="card flex items-center justify-between px-4 py-3">
-                <span className="font-medium">{formatDayFull(s.date)}</span>
-                <span className="text-[15px] tabular-nums text-ink-muted">
-                  {formatTime(s.start_time)}–{formatTime(s.end_time)}
-                  {s.role && <span className="capitalize"> · {s.role}</span>}
-                </span>
-              </li>
+              <ShiftCallout key={s.id} token={params.token} shift={s} />
             ))}
           </ul>
         </section>

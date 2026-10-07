@@ -6,7 +6,8 @@ import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HeatLegend } from "@/components/demand/DemandHeatmap";
 import { StaffingTips } from "@/components/demand/StaffingTips";
-import { getAvailabilityOverview, getDemandWeek, getScheduleWeek, type Schedule } from "@/lib/api";
+import { SickCoverPanel } from "@/components/calendar/SickCoverPanel";
+import { getAvailabilityOverview, getDemandWeek, getScheduleWeek, listCallouts, type Schedule } from "@/lib/api";
 import { staffColor } from "@/lib/colors";
 import { addDays, formatDayMonth, formatDayShort, gbp } from "@/lib/format";
 import { publishAction } from "./actions";
@@ -16,7 +17,9 @@ export const metadata = { title: "Rota" };
 export default async function SchedulePage({ searchParams }: { searchParams: { week?: string; sent?: string } }) {
   const data = await getScheduleWeek(searchParams.week);
   const week = data.week_start;
-  const [overview, demand] = await Promise.all([getAvailabilityOverview(week), getDemandWeek(week)]);
+  const [overview, demand, allCallouts] = await Promise.all([getAvailabilityOverview(week), getDemandWeek(week), listCallouts()]);
+  // Live sick calls show on every week (they're urgent); recently covered ones only on their own week.
+  const callouts = allCallouts.filter((c) => c.status !== "covered" || c.shift.week_start === week);
   const levels = demand.enabled ? Object.fromEntries(demand.hours.map((h) => [`${h.date}|${h.hour}`, h.level])) : undefined;
   const { schedule } = data;
   const roles = Array.from(new Set(overview.staff.flatMap((s) => s.role_tags))).sort();
@@ -60,6 +63,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: { w
           </div>
         )}
       </header>
+
+      <SickCoverPanel callouts={callouts} />
 
       {searchParams.sent !== undefined && schedule?.status === "published" && (
         <div role="status" className="card border-l-4 border-success px-5 py-4">

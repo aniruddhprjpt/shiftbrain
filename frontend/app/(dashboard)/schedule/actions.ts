@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   ApiError,
+  assignCallout,
   copyTemplateDay,
   createShift,
   createTemplate,
@@ -78,6 +79,13 @@ export async function candidatesAction(
   q: { date: string; start: string; end: string; role: string; exclude?: number },
 ): Promise<ShiftCandidate[]> {
   return getShiftCandidates(scheduleId, q);
+}
+
+// ---------- Sick cover ----------
+
+export async function assignCoverAction(calloutId: number, staffId: number) {
+  await assignCallout(calloutId, staffId);
+  refresh();
 }
 
 // ---------- Shift setup (templates) ----------

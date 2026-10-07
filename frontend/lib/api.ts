@@ -207,10 +207,41 @@ export interface ShiftCandidate {
 }
 
 export interface PortalShift {
+  id: number;
   date: string;
   start_time: string;
   end_time: string;
   role: string;
+  can_call_out: boolean;
+}
+
+export interface CalloutShift {
+  id: number;
+  date: string;
+  start_time: string;
+  end_time: string;
+  role: string;
+  week_start: string;
+}
+
+export interface CoverRequest {
+  id: number;
+  shift: CalloutShift;
+}
+
+export interface Callout {
+  id: number;
+  status: "open" | "covering" | "covered" | "escalated";
+  reason: string;
+  via: "link" | "sms";
+  created_at: string;
+  escalated_at: string | null;
+  resolved_at: string | null;
+  shift: CalloutShift;
+  staff: { id: number; name: string } | null;
+  replacement: { id: number; name: string } | null;
+  requests: { staff_id: number; name: string; response: "pending" | "yes" | "no" | "late" | "blocked"; sent_at: string }[];
+  options: { id: number; name: string }[];
 }
 
 export interface SentMessage {
@@ -218,7 +249,7 @@ export interface SentMessage {
   staff_id: number | null;
   staff_name: string | null;
   channel: Channel;
-  type: "schedule_published" | "schedule_updated" | "reminder";
+  type: "schedule_published" | "schedule_updated" | "reminder" | "cover_request" | "cover_update" | "owner_alert" | "reply";
   to: string;
   content: string;
   status: "queued" | "sending" | "sent" | "delivered" | "failed";
@@ -456,13 +487,40 @@ export const uploadDemandCsv = (file: File) => {
 export const getDemandWeek = (week?: string) =>
   request<DemandWeek>(`/api/predict/week/${week ? `?week=${encodeURIComponent(week)}` : ""}`);
 
+// ---------- Sick cover (owner) ----------
+
+export const listCallouts = () => request<Callout[]>("/api/callouts/");
+
+export const assignCallout = (id: number, staffId: number) =>
+  request<Callout>(`/api/callouts/${id}/assign/`, { method: "POST", body: { staff: staffId } });
+
 // ---------- Notifications (owner) ----------
 
 export const listMessages = () => request<SentMessage[]>("/api/notifications/");
 
+/** Dev only (DEBUG + console SMS backend): pretend a text arrived from `from`. */
+export const simulateIncomingText = (from: string, body: string) =>
+  request<{ result: string }>("/api/notifications/dev/inbound/", { method: "POST", body: { from, body } });
+
 // ---------- Staff portal (magic link, no auth) ----------
 
 export const listPortalShifts = (token: string) => request<PortalShift[]>(portal(token, "shifts/"), { auth: false });
+
+export const callOut = (token: string, shiftId: number, reason: string) =>
+  request<{ id: number; status: string; shift: CalloutShift }>(portal(token, "callouts/"), {
+    method: "POST",
+    body: { shift: shiftId, reason },
+    auth: false,
+  });
+
+export const listCoverRequests = (token: string) => request<CoverRequest[]>(portal(token, "cover-requests/"), { auth: false });
+
+export const answerCoverRequest = (token: string, id: number, answer: "yes" | "no") =>
+  request<{ outcome: string; message: string }>(portal(token, `cover-requests/${id}/`), {
+    method: "POST",
+    body: { answer },
+    auth: false,
+  });
 
 const portal = (token: string, path = "") => `/api/portal/${encodeURIComponent(token)}/${path}`;
 
