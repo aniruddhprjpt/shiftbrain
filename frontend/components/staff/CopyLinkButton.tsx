@@ -3,7 +3,17 @@
 import { useState } from "react";
 import { buttonClass } from "@/components/ui/Button";
 
-export function CopyLinkButton({ link, variant = "secondary" }: { link: string; variant?: "primary" | "secondary" }) {
+export function CopyLinkButton({
+  link,
+  variant = "secondary",
+  label = "Copy link",
+  className,
+}: {
+  link: string;
+  variant?: "primary" | "secondary";
+  label?: string;
+  className?: string;
+}) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -26,8 +36,8 @@ export function CopyLinkButton({ link, variant = "secondary" }: { link: string; 
   }
 
   return (
-    <button type="button" onClick={copy} className={buttonClass(variant, "min-w-[120px]")} aria-live="polite">
-      {copied ? "Copied ✓" : "Copy link"}
+    <button type="button" onClick={copy} className={className ?? buttonClass(variant, "min-w-[120px]")} aria-live="polite">
+      {copied ? "Copied ✓" : label}
     </button>
   );
 }

@@ -7,6 +7,7 @@ import {
   ApiError,
   createStaff,
   deactivateStaff,
+  decideTimeOff,
   logout,
   regenerateStaffLink,
   updateStaff,
@@ -53,6 +54,11 @@ export async function saveStaffAction(id: number | null, _: StaffFormState, form
   }
   revalidatePath("/staff");
   redirect(id === null ? `/staff/${savedId}?created=1` : "/staff");
+}
+
+export async function decideTimeOffAction(id: number, approve: boolean) {
+  await decideTimeOff(id, approve);
+  revalidatePath("/availability");
 }
 
 export async function regenerateLinkAction(id: number) {

@@ -2,7 +2,10 @@ import Link from "next/link";
 import type { Business } from "@/lib/api";
 import { logoutAction } from "@/app/(dashboard)/actions";
 
-const NAV = [{ href: "/staff", label: "Team" }];
+const NAV = [
+  { href: "/availability", label: "Availability" },
+  { href: "/staff", label: "Team" },
+];
 
 function trialDaysLeft(business: Business): number | null {
   if (business.subscription_tier !== "trial" || !business.trial_ends_at) return null;

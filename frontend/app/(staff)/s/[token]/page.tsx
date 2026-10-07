@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import { ApiError, getPortal, type PortalStaff } from "@/lib/api";
+import { AvailabilityForm } from "@/components/staff/AvailabilityForm";
+import { TimeOffSection } from "@/components/staff/TimeOffSection";
+import { ApiError, getPortal, getPortalAvailability, listPortalTimeOff } from "@/lib/api";
 
-export const metadata: Metadata = { title: "Your shifts", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Your availability", robots: { index: false, follow: false } };
 
-export default async function StaffPortalPage({ params }: { params: { token: string } }) {
-  let staff: PortalStaff;
+export default async function StaffPortalPage({ params, searchParams }: { params: { token: string }; searchParams: { week?: string } }) {
+  let data;
   try {
-    staff = await getPortal(params.token);
+    data = await Promise.all([getPortal(params.token), getPortalAvailability(params.token, searchParams.week), listPortalTimeOff(params.token)]);
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) {
       return <Message title="This link isn't working" body="It may have been replaced with a new one. Ask your manager to send you your latest link." />;
@@ -16,18 +18,19 @@ export default async function StaffPortalPage({ params }: { params: { token: str
     }
     return <Message title="Couldn't load your page" body="Check your signal and refresh the page." />;
   }
+  const [staff, week, timeOff] = data;
+  const firstName = staff.name.split(" ")[0] ?? staff.name;
 
-  const firstName = staff.name.split(" ")[0];
   return (
-    <main className="mx-auto max-w-md px-4 py-8">
+    <main className="mx-auto max-w-md px-4 pt-6">
       <p className="text-sm font-medium text-ink-muted">{staff.business_name}</p>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">Hi {firstName} 👋</h1>
-      <section className="card mt-6 p-5">
-        <h2 className="font-semibold">Availability opens soon</h2>
-        <p className="mt-1.5 text-[15px] text-ink-muted">
-          You&apos;ll use this page to tell {staff.business_name} which days you can work. Save it to your home screen so it&apos;s always one tap away.
-        </p>
-      </section>
+      <p className="mb-6 mt-1 text-[15px] text-ink-muted">When can you work?</p>
+      {/* key: a different week is a fresh form */}
+      <AvailabilityForm key={week.week_start} token={params.token} data={week} firstName={firstName} />
+      <TimeOffSection token={params.token} requests={timeOff} />
+      {/* Bottom margin keeps the fixed save bar from covering content */}
+      <p className="mb-48 mt-10 text-center text-xs text-ink-faint">This link is just for you — please don&apos;t share it.</p>
     </main>
   );
 }

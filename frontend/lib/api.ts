@@ -60,6 +60,83 @@ export interface PortalStaff {
   business_name: string;
 }
 
+export type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+/** 1 = rather not, 2 = no answer, 3 = happy to work */
+export type Preference = 1 | 2 | 3;
+
+export interface DayAvailability {
+  available: boolean;
+  start: string | null; // "HH:MM"
+  end: string | null;
+  preference: Preference;
+}
+
+export type WeekDays = Record<DayKey, DayAvailability>;
+
+/** A resolved day for a specific week (adds the date and any time off). */
+export interface ResolvedDay extends DayAvailability {
+  date: string;
+  time_off: TimeOffStatus | null;
+}
+
+export type AvailabilitySource = "week" | "pattern" | "none";
+
+export interface PortalWeek {
+  week_start: string;
+  weeks: string[];
+  source: AvailabilitySource;
+  days: Record<DayKey, ResolvedDay>;
+  notes: string;
+  submitted_at: string | null;
+  pattern: WeekDays | null;
+  pattern_notes: string;
+}
+
+export interface AvailabilitySubmission {
+  week_start?: string | null;
+  recurring?: boolean;
+  days: WeekDays;
+  notes?: string;
+  save_as_pattern?: boolean;
+}
+
+export type TimeOffStatus = "pending" | "approved" | "declined";
+
+export interface TimeOffRequest {
+  id: number;
+  staff_id: number;
+  staff_name: string;
+  start_date: string;
+  end_date: string;
+  reason: string;
+  status: TimeOffStatus;
+  decided_at: string | null;
+  created_at: string;
+}
+
+export interface TimeOffInput {
+  start_date: string;
+  end_date: string;
+  reason: string;
+}
+
+export interface StaffWeekAvailability {
+  id: number;
+  name: string;
+  role_tags: string[];
+  magic_link: string;
+  source: AvailabilitySource;
+  days: Record<DayKey, ResolvedDay>;
+  notes: string;
+  submitted_at: string | null;
+}
+
+export interface AvailabilityOverview {
+  week_start: string;
+  staff: StaffWeekAvailability[];
+}
+
 export interface RegisterInput {
   email: string;
   password: string;
@@ -103,7 +180,7 @@ export class ApiError extends Error {
 // ---------- Core request ----------
 
 interface RequestOptions {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   auth?: boolean;
   token?: string;
@@ -173,7 +250,38 @@ export const deactivateStaff = (id: number) => request<void>(`/api/staff/${id}/`
 export const regenerateStaffLink = (id: number) =>
   request<StaffMember>(`/api/staff/${id}/regenerate-link/`, { method: "POST" });
 
+// ---------- Availability (owner) ----------
+
+export const getAvailabilityOverview = (week?: string) =>
+  request<AvailabilityOverview>(`/api/availability/${week ? `?week=${encodeURIComponent(week)}` : ""}`);
+
+export const listTimeOff = (status?: TimeOffStatus) =>
+  request<TimeOffRequest[]>(`/api/availability/time-off/${status ? `?status=${status}` : ""}`);
+
+export const decideTimeOff = (id: number, approve: boolean) =>
+  request<TimeOffRequest>(`/api/availability/time-off/${id}/${approve ? "approve" : "decline"}/`, { method: "POST" });
+
 // ---------- Staff portal (magic link, no auth) ----------
 
-export const getPortal = (token: string) =>
-  request<PortalStaff>(`/api/portal/${encodeURIComponent(token)}/`, { auth: false });
+const portal = (token: string, path = "") => `/api/portal/${encodeURIComponent(token)}/${path}`;
+
+export const getPortal = (token: string) => request<PortalStaff>(portal(token), { auth: false });
+
+export const getPortalAvailability = (token: string, week?: string) =>
+  request<PortalWeek>(portal(token, `availability/${week ? `?week=${encodeURIComponent(week)}` : ""}`), { auth: false });
+
+export const savePortalAvailability = (token: string, input: AvailabilitySubmission) =>
+  request<{ week_start: string | null; recurring: boolean; submitted_at: string }>(portal(token, "availability/"), {
+    method: "PUT",
+    body: input,
+    auth: false,
+  });
+
+export const listPortalTimeOff = (token: string) =>
+  request<TimeOffRequest[]>(portal(token, "time-off/"), { auth: false });
+
+export const requestTimeOff = (token: string, input: TimeOffInput) =>
+  request<TimeOffRequest>(portal(token, "time-off/"), { method: "POST", body: input, auth: false });
+
+export const cancelTimeOff = (token: string, id: number) =>
+  request<void>(portal(token, `time-off/${id}/`), { method: "DELETE", auth: false });
