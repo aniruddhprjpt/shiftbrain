@@ -1,8 +1,9 @@
 from django.shortcuts import get_object_or_404
-from rest_framework import generics, status, viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.accounts.permissions import HasBusiness
 
@@ -40,15 +41,22 @@ class StaffMemberViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(staff).data)
 
 
-class StaffPortalView(generics.RetrieveAPIView):
-    """Public: resolves a magic token to the staff member's identity."""
+class PortalView(APIView):
+    """Base for magic-link endpoints: the token in the URL is the credential. Sets `self.staff`."""
 
     permission_classes = [AllowAny]
     authentication_classes = []
-    serializer_class = StaffPortalSerializer
     throttle_scope = "portal"
 
-    def get_object(self):
-        return get_object_or_404(
-            StaffMember.objects.select_related("business"), magic_token=self.kwargs["token"], is_active=True
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)  # throttles run before the token lookup
+        self.staff = get_object_or_404(
+            StaffMember.objects.select_related("business"), magic_token=kwargs["token"], is_active=True
         )
+
+
+class StaffPortalView(PortalView):
+    """Resolves a magic token to the staff member's identity."""
+
+    def get(self, request, token):
+        return Response(StaffPortalSerializer(self.staff).data)

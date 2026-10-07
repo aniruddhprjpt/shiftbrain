@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models, transaction
@@ -110,3 +111,7 @@ class Business(models.Model):
 
     def __str__(self):
         return self.name
+
+    def today(self) -> date:
+        """Today's date where the business is, not where the server is."""
+        return timezone.now().astimezone(ZoneInfo(self.timezone)).date()
