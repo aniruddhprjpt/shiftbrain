@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.urls import include, path
 
 from apps.availability.views import PortalAvailabilityView, PortalTimeOffDetailView, PortalTimeOffView
+from apps.scheduling.views import PortalShiftsView
 from apps.staff.views import StaffPortalView
 
 # Magic-link endpoints for staff (no login; the token is the credential).
@@ -11,6 +12,7 @@ portal_urls = [
     path("availability/", PortalAvailabilityView.as_view(), name="portal-availability"),
     path("time-off/", PortalTimeOffView.as_view(), name="portal-time-off"),
     path("time-off/<int:pk>/", PortalTimeOffDetailView.as_view(), name="portal-time-off-detail"),
+    path("shifts/", PortalShiftsView.as_view(), name="portal-shifts"),
 ]
 
 urlpatterns = [
@@ -19,5 +21,6 @@ urlpatterns = [
     path("api/auth/", include("apps.accounts.urls")),
     path("api/staff/", include("apps.staff.urls")),
     path("api/availability/", include("apps.availability.urls")),
+    path("api/scheduling/", include("apps.scheduling.urls")),
     path("api/portal/<str:token>/", include(portal_urls)),
 ]

@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.staff",
     "apps.availability",
+    "apps.scheduling",
 ]
 
 MIDDLEWARE = [
