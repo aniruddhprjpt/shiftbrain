@@ -67,7 +67,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
               </thead>
               <tbody>
                 {overview.staff.map((s) => (
-                  <StaffRow key={s.id} staff={s} />
+                  <StaffRow key={s.id} staff={s} week={week} />
                 ))}
               </tbody>
             </table>
@@ -78,12 +78,15 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   );
 }
 
-function StaffRow({ staff }: { staff: StaffWeekAvailability }) {
+function StaffRow({ staff, week }: { staff: StaffWeekAvailability; week: string }) {
   const noReply = staff.source === "none";
   return (
     <tr className="border-b border-line last:border-0">
       <th scope="row" className="sticky left-0 z-[1] bg-white px-4 py-3 text-left font-normal">
-        <span className="block font-medium">{staff.name}</span>
+        <Link href={`/availability/${staff.id}?week=${week}`} className="group flex items-baseline gap-2 font-medium transition-colors hover:text-accent">
+          {staff.name}
+          <span className="text-xs font-normal text-ink-faint transition-colors group-hover:text-accent">Edit</span>
+        </Link>
         {noReply ? (
           <span className="text-xs text-ink-muted">
             No reply ·{" "}

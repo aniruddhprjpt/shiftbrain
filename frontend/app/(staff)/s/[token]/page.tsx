@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AvailabilityForm } from "@/components/staff/AvailabilityForm";
 import { TimeOffSection } from "@/components/staff/TimeOffSection";
 import { ApiError, getPortal, getPortalAvailability, listPortalTimeOff } from "@/lib/api";
+import { saveAvailabilityAction } from "./actions";
 
 export const metadata: Metadata = { title: "Your availability", robots: { index: false, follow: false } };
 
@@ -27,7 +28,7 @@ export default async function StaffPortalPage({ params, searchParams }: { params
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">Hi {firstName} 👋</h1>
       <p className="mb-6 mt-1 text-[15px] text-ink-muted">When can you work?</p>
       {/* key: a different week is a fresh form */}
-      <AvailabilityForm key={week.week_start} token={params.token} data={week} firstName={firstName} />
+      <AvailabilityForm key={week.week_start} data={week} firstName={firstName} save={saveAvailabilityAction.bind(null, params.token)} />
       <TimeOffSection token={params.token} requests={timeOff} />
       {/* Bottom margin keeps the fixed save bar from covering content */}
       <p className="mb-48 mt-10 text-center text-xs text-ink-faint">This link is just for you — please don&apos;t share it.</p>

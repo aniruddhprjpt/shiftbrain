@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -17,11 +18,10 @@ def _upcoming_time_off(qs, today):
     return qs.filter(end_date__gte=today).select_related("staff")
 
 
-# ---------- Staff (magic link) ----------
+class StaffWeekMixin:
+    """GET/PUT one staff member's availability (`self.staff`). Shared by the magic link and the owner."""
 
-
-class PortalAvailabilityView(PortalView):
-    def get(self, request, token):
+    def get(self, request, **kwargs):
         staff = self.staff
         this_monday = monday_of(staff.business.today())
         week = parse_week(request.query_params.get("week"), this_monday + timedelta(weeks=1))
@@ -40,11 +40,18 @@ class PortalAvailabilityView(PortalView):
             }
         )
 
-    def put(self, request, token):
+    def put(self, request, **kwargs):
         serializer = AvailabilitySubmitSerializer(data=request.data, context={"staff": self.staff})
         serializer.is_valid(raise_exception=True)
         row = serializer.save()
         return Response({"week_start": row.week_start_date, "recurring": row.recurring, "submitted_at": row.submitted_at})
+
+
+# ---------- Staff (magic link) ----------
+
+
+class PortalAvailabilityView(StaffWeekMixin, PortalView):
+    pass
 
 
 class PortalTimeOffView(PortalView):
@@ -74,6 +81,21 @@ class PortalTimeOffDetailView(PortalView):
 
 
 # ---------- Owner ----------
+
+
+class OwnerStaffAvailabilityView(StaffWeekMixin, APIView):
+    """Owner edits a staff member's availability, e.g. after a "can't do Monday" text."""
+
+    permission_classes = [HasBusiness]
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        self.staff = get_object_or_404(
+            StaffMember.objects.select_related("business"),
+            pk=kwargs["staff_id"],
+            business_id=request.user.business_id,
+            is_active=True,
+        )
 
 
 class AvailabilityOverviewView(APIView):

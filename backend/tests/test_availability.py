@@ -281,3 +281,29 @@ class OwnerAvailabilityTests(AvailabilityTestBase):
     def test_requires_auth(self):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get("/api/availability/").status_code, 401)
+        self.assertEqual(self.client.get(f"/api/availability/staff/{self.staff.id}/").status_code, 401)
+
+    def test_owner_edits_staff_week_and_pattern(self):
+        url = f"/api/availability/staff/{self.staff.id}/"
+        res = self.client.put(
+            url, {"week_start": self.next_monday.isoformat(), "days": days_with(mon={"available": False})}, format="json"
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        res = self.client.put(url, {"recurring": True, "days": days_with(sun={"available": False})}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+
+        data = self.client.get(f"{url}?week={self.next_monday.isoformat()}").data
+        self.assertEqual(data["source"], "week")
+        self.assertFalse(data["days"]["mon"]["available"])
+        self.assertFalse(data["pattern"]["sun"]["available"])
+        # Same validation as the staff side.
+        res = self.client.put(url, {"week_start": (self.this_monday - timedelta(weeks=1)).isoformat(), "days": default_days()}, format="json")
+        self.assertEqual(res.status_code, 400)
+
+    def test_owner_cannot_edit_other_business_or_inactive_staff(self):
+        body = {"recurring": True, "days": default_days()}
+        self.tom.deactivate()
+        self.assertEqual(self.client.put(f"/api/availability/staff/{self.tom.id}/", body, format="json").status_code, 404)
+        self.client.force_authenticate(make_owner("other@shop.co.uk", "Other"))
+        self.assertEqual(self.client.put(f"/api/availability/staff/{self.staff.id}/", body, format="json").status_code, 404)
+        self.assertFalse(Availability.objects.exists())

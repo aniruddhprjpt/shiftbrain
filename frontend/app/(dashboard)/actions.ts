@@ -10,11 +10,14 @@ import {
   decideTimeOff,
   logout,
   regenerateStaffLink,
+  saveStaffAvailability,
   updateStaff,
+  type AvailabilitySubmission,
   type Channel,
   type StaffInput,
 } from "@/lib/api";
 import { REFRESH_COOKIE } from "@/lib/cookies";
+import { runAvailabilitySave, type SaveAvailabilityResult } from "@/lib/save-availability";
 import { clearSession } from "@/lib/session";
 
 export async function logoutAction() {
@@ -54,6 +57,12 @@ export async function saveStaffAction(id: number | null, _: StaffFormState, form
   }
   revalidatePath("/staff");
   redirect(id === null ? `/staff/${savedId}?created=1` : "/staff");
+}
+
+export async function saveStaffAvailabilityAction(staffId: number, input: AvailabilitySubmission): Promise<SaveAvailabilityResult> {
+  const result = await runAvailabilitySave(() => saveStaffAvailability(staffId, input));
+  if (result.ok) revalidatePath("/availability");
+  return result;
 }
 
 export async function decideTimeOffAction(id: number, approve: boolean) {

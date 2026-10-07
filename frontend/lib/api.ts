@@ -255,6 +255,15 @@ export const regenerateStaffLink = (id: number) =>
 export const getAvailabilityOverview = (week?: string) =>
   request<AvailabilityOverview>(`/api/availability/${week ? `?week=${encodeURIComponent(week)}` : ""}`);
 
+export const getStaffAvailability = (staffId: number, week?: string) =>
+  request<PortalWeek>(`/api/availability/staff/${staffId}/${week ? `?week=${encodeURIComponent(week)}` : ""}`);
+
+export const saveStaffAvailability = (staffId: number, input: AvailabilitySubmission) =>
+  request<{ week_start: string | null; recurring: boolean; submitted_at: string }>(`/api/availability/staff/${staffId}/`, {
+    method: "PUT",
+    body: input,
+  });
+
 export const listTimeOff = (status?: TimeOffStatus) =>
   request<TimeOffRequest[]>(`/api/availability/time-off/${status ? `?status=${status}` : ""}`);
 

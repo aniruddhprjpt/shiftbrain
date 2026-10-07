@@ -2,12 +2,46 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { saveAvailabilityAction } from "@/app/(staff)/s/[token]/actions";
-import type { DayAvailability, DayKey, PortalWeek, WeekDays } from "@/lib/api";
+import type { AvailabilitySubmission, DayAvailability, DayKey, PortalWeek, WeekDays } from "@/lib/api";
 import { DAY_KEYS, DAY_NAMES, dayStatus, defaultDays, toWeekDays, withStatus, type DayStatus } from "@/lib/availability";
 import { formatDayShort, formatTime, weekLabel } from "@/lib/format";
+import type { SaveAvailabilityResult } from "@/lib/save-availability";
 
 type Mode = "week" | "usual";
+
+/** "staff" = their own magic-link page (fixed save bar, "you" copy). "owner" = editing on someone's behalf. */
+type Audience = "staff" | "owner";
+
+function copy(audience: Audience, firstName: string) {
+  return audience === "staff"
+    ? {
+        tabUsual: "My usual week",
+        sent: "✓ You've sent this week. Change anything and send again.",
+        fromPattern: "Filled in from your usual week. Check it, then send.",
+        none: "We've assumed you can do every day. Change any that don't work, then send.",
+        usualIntro: (has: boolean) =>
+          has
+            ? "Your normal week. We use it whenever you don't send a specific week."
+            : "Set this once — e.g. never Mondays — and we'll use it whenever you don't send a specific week.",
+        alsoPattern: "Also make this my usual week",
+        saveWeek: "Send availability",
+        saving: "Sending…",
+        saved: "Sent ✓",
+        toastWeek: `Sent — thanks, ${firstName}!`,
+      }
+    : {
+        tabUsual: `${firstName}'s usual week`,
+        sent: "✓ Saved for this week.",
+        fromPattern: `Showing ${firstName}'s usual week — they haven't sent this one.`,
+        none: `${firstName} hasn't replied — assumed free every day.`,
+        usualIntro: () => `Used for any week ${firstName} doesn't send. Changing it doesn't touch weeks they've already sent.`,
+        alsoPattern: `Also make this ${firstName}'s usual week`,
+        saveWeek: "Save week",
+        saving: "Saving…",
+        saved: "Saved ✓",
+        toastWeek: "Saved",
+      };
+}
 
 const STATUS_OPTIONS: { value: DayStatus; label: string; on: string }[] = [
   { value: "yes", label: "Can do", on: "border-success bg-success text-white" },
@@ -15,7 +49,19 @@ const STATUS_OPTIONS: { value: DayStatus; label: string; on: string }[] = [
   { value: "no", label: "Can't", on: "border-danger bg-danger text-white" },
 ];
 
-export function AvailabilityForm({ token, data, firstName }: { token: string; data: PortalWeek; firstName: string }) {
+export function AvailabilityForm({
+  data,
+  firstName,
+  save: saveAction,
+  audience = "staff",
+}: {
+  data: PortalWeek;
+  firstName: string;
+  /** A bound server action. */
+  save: (input: AvailabilitySubmission) => Promise<SaveAvailabilityResult>;
+  audience?: Audience;
+}) {
+  const t = copy(audience, firstName);
   const [mode, setMode] = useState<Mode>("week");
   const [weekDays, setWeekDays] = useState<WeekDays>(() => toWeekDays(data.days));
   const [usualDays, setUsualDays] = useState<WeekDays>(() => data.pattern ?? defaultDays());
@@ -48,8 +94,7 @@ export function AvailabilityForm({ token, data, firstName }: { token: string; da
   function save() {
     setError(undefined);
     startTransition(async () => {
-      const res = await saveAvailabilityAction(
-        token,
+      const res = await saveAction(
         mode === "week"
           ? { week_start: data.week_start, days: weekDays, notes: weekNotes, save_as_pattern: saveAsPattern }
           : { recurring: true, days: usualDays, notes: usualNotes },
@@ -70,7 +115,7 @@ export function AvailabilityForm({ token, data, firstName }: { token: string; da
       } else {
         setHasPattern(true);
       }
-      setToast(mode === "week" ? `Sent — thanks, ${firstName}!` : "Usual week saved");
+      setToast(mode === "week" ? t.toastWeek : "Usual week saved");
     });
   }
 
@@ -96,7 +141,7 @@ export function AvailabilityForm({ token, data, firstName }: { token: string; da
             }}
             className={`min-h-[40px] rounded-[6px] text-[15px] font-medium transition-colors ${mode === m ? "bg-white text-ink shadow-card" : "text-ink-muted"}`}
           >
-            {m === "week" ? "A specific week" : "My usual week"}
+            {m === "week" ? "A specific week" : t.tabUsual}
           </button>
         ))}
       </div>
@@ -122,17 +167,11 @@ export function AvailabilityForm({ token, data, firstName }: { token: string; da
             })}
           </nav>
           <p className="mt-4 text-sm text-ink-muted">
-            {sentAt
-              ? "✓ You've sent this week. Change anything and send again."
-              : data.source === "pattern"
-                ? "Filled in from your usual week. Check it, then send."
-                : "We've assumed you can do every day. Change any that don't work, then send."}
+            {sentAt ? t.sent : data.source === "pattern" ? t.fromPattern : t.none}
           </p>
         </>
       ) : (
-        <p className="mt-5 text-sm text-ink-muted">
-          {hasPattern ? "Your normal week. We use it whenever you don't send a specific week." : "Set this once — e.g. never Mondays — and we'll use it whenever you don't send a specific week."}
-        </p>
+        <p className="mt-5 text-sm text-ink-muted">{t.usualIntro(hasPattern)}</p>
       )}
 
       <ul className="mt-4 space-y-3">
@@ -164,8 +203,14 @@ export function AvailabilityForm({ token, data, firstName }: { token: string; da
         className="input mt-1.5 resize-none"
       />
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
-        <div className="mx-auto max-w-md space-y-3">
+      <div
+        className={
+          audience === "staff"
+            ? "fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur"
+            : "mt-6"
+        }
+      >
+        <div className={`space-y-3 ${audience === "staff" ? "mx-auto max-w-md" : ""}`}>
           {error && (
             <p role="alert" className="text-sm text-danger">
               {error}
@@ -174,7 +219,7 @@ export function AvailabilityForm({ token, data, firstName }: { token: string; da
           {mode === "week" && (
             <label className="flex items-center gap-2.5 text-sm text-ink-muted">
               <input type="checkbox" checked={saveAsPattern} onChange={(e) => setSaveAsPattern(e.target.checked)} className="h-5 w-5 rounded accent-accent" />
-              Also make this my usual week
+              {t.alsoPattern}
             </label>
           )}
           <button
@@ -183,7 +228,7 @@ export function AvailabilityForm({ token, data, firstName }: { token: string; da
             disabled={pending}
             className="min-h-[48px] w-full rounded-btn bg-accent text-base font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
           >
-            {pending ? "Sending…" : mode === "week" ? (sentAt && !dirty ? "Sent ✓" : "Send availability") : "Save usual week"}
+            {pending ? t.saving : mode === "week" ? (sentAt && !dirty ? t.saved : t.saveWeek) : "Save usual week"}
           </button>
         </div>
       </div>
