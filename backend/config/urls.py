@@ -22,5 +22,6 @@ urlpatterns = [
     path("api/staff/", include("apps.staff.urls")),
     path("api/availability/", include("apps.availability.urls")),
     path("api/scheduling/", include("apps.scheduling.urls")),
+    path("api/notifications/", include("apps.notifications.urls")),
     path("api/portal/<str:token>/", include(portal_urls)),
 ]

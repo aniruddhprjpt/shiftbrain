@@ -40,6 +40,10 @@ services:
     <<: *backend
     command: celery -A config worker -l info
 
+  beat: # periodic jobs (shift reminders)
+    <<: *backend
+    command: celery -A config beat -l info --schedule /tmp/celerybeat-schedule
+
   frontend:
     image: node:20-alpine
     working_dir: /app

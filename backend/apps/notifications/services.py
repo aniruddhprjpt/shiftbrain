@@ -1,0 +1,60 @@
+import logging
+
+from django.db import transaction
+
+from apps.staff.models import StaffMember
+
+from .models import Notification
+
+logger = logging.getLogger(__name__)
+
+# Characters that silently switch an SMS to UCS-2 encoding (70 chars/segment instead of 160 —
+# up to triple the cost). Swap the common ones for plain equivalents.
+_SMS_SAFE = str.maketrans({"–": "-", "—": "-", "‘": "'", "’": "'", "“": '"', "”": '"', "…": "...", "·": "-", " ": " "})
+
+
+def sms_safe(text: str) -> str:
+    return text.translate(_SMS_SAFE)
+
+
+def pick_route(staff: StaffMember) -> tuple[str, str] | None:
+    """(channel, address) honouring the person's preference, falling back to whatever we have."""
+    order = [staff.preferred_channel] + [c for c in (Notification.Channel.SMS, Notification.Channel.EMAIL) if c != staff.preferred_channel]
+    for channel in order:
+        address = staff.email if channel == Notification.Channel.EMAIL else staff.phone
+        if address:
+            return channel, address
+    return None
+
+
+def notify(staff: StaffMember, type: str, body: str, dedupe_key: str, channel: str | None = None) -> Notification | None:
+    """Queue a message to one staff member. Returns None if it's a duplicate or they can't be reached.
+
+    The message is sent after the surrounding transaction commits, by a Celery task.
+    """
+    if channel is None:
+        route = pick_route(staff)
+    else:
+        address = staff.email if channel == Notification.Channel.EMAIL else staff.phone
+        route = (channel, address) if address else None
+    if route is None:
+        logger.warning("No way to contact staff %s (%s) for %s", staff.id, staff.name, type)
+        return None
+    channel, to = route
+    n, created = Notification.objects.get_or_create(
+        dedupe_key=dedupe_key,
+        defaults={
+            "business_id": staff.business_id,
+            "staff": staff,
+            "channel": channel,
+            "type": type,
+            "to": to,
+            "content": body if channel == Notification.Channel.EMAIL else sms_safe(body),
+        },
+    )
+    if not created:
+        return None
+    from .tasks import send_notification  # avoid import cycle at module load
+
+    transaction.on_commit(lambda: send_notification.delay(n.id))
+    return n

@@ -13,6 +13,7 @@ from apps.availability.serializers import parse_week
 from apps.staff.views import PortalView
 
 from .models import Schedule, Shift, ShiftTemplate
+from .notify import notify_schedule_published, queue_rota_updates
 from .serializers import CopyDaySerializer, GenerateSerializer, ShiftTemplateSerializer, ShiftWriteSerializer
 from .services import ScheduleLocked, generate_schedule, rank_candidates, schedule_payload
 
@@ -86,9 +87,12 @@ class ScheduleViewSet(viewsets.GenericViewSet):
     @action(detail=True, methods=["post"])
     def publish(self, request, pk=None):
         schedule = self.get_object()
+        notified = 0
         if schedule.status != Schedule.Status.PUBLISHED:
-            schedule.publish()
-        return Response(schedule_payload(schedule))
+            with transaction.atomic():
+                schedule.publish()
+                notified = notify_schedule_published(schedule)
+        return Response({**schedule_payload(schedule), "notified": notified})
 
     @action(detail=True, methods=["get"])
     def candidates(self, request, pk=None):
@@ -114,22 +118,32 @@ class ShiftViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, mixins.Dest
     def get_queryset(self):
         return Shift.objects.filter(schedule__business_id=self.request.user.business_id).select_related("schedule")
 
+    # Edits to a published rota queue a (batched) text to whoever is affected.
+
+    @transaction.atomic
     def create(self, request, *args, **kwargs):
         s = self.get_serializer(data=request.data)
         s.is_valid(raise_exception=True)
         shift = s.save()
+        queue_rota_updates(shift.schedule, [shift.staff_id])
         return Response(schedule_payload(shift.schedule), status=status.HTTP_201_CREATED)
 
+    @transaction.atomic
     def update(self, request, *args, **kwargs):
-        s = self.get_serializer(self.get_object(), data=request.data, partial=True)
+        shift = self.get_object()
+        before = shift.staff_id
+        s = self.get_serializer(shift, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         shift = s.save()
+        queue_rota_updates(shift.schedule, [before, shift.staff_id])
         return Response(schedule_payload(shift.schedule))
 
+    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
         shift = self.get_object()
-        schedule = shift.schedule
+        schedule, staff_id = shift.schedule, shift.staff_id
         shift.delete()
+        queue_rota_updates(schedule, [staff_id])
         return Response(schedule_payload(schedule))
 
 

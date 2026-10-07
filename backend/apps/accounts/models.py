@@ -102,6 +102,7 @@ class Business(models.Model):
     subscription_tier = models.CharField(max_length=10, choices=Tier.choices, default=Tier.TRIAL)
     trial_ends_at = models.DateTimeField(null=True, blank=True)
     stripe_customer_id = models.CharField(max_length=64, blank=True)
+    shift_reminders = models.BooleanField(default=True, help_text="Text staff the evening before each shift.")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

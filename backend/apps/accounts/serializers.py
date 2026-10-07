@@ -21,7 +21,7 @@ def _clean_phone(value: str) -> str:
 class BusinessSerializer(serializers.ModelSerializer):
     class Meta:
         model = Business
-        fields = ["id", "name", "type", "timezone", "subscription_tier", "trial_ends_at", "created_at"]
+        fields = ["id", "name", "type", "timezone", "shift_reminders", "subscription_tier", "trial_ends_at", "created_at"]
         read_only_fields = ["id", "subscription_tier", "trial_ends_at", "created_at"]
 
     def validate_name(self, value):

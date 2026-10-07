@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "apps.staff",
     "apps.availability",
     "apps.scheduling",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [
@@ -130,6 +131,45 @@ SIMPLE_JWT = {
 CELERY_BROKER_URL = REDIS_URL or "redis://localhost:6379/0"
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_ACKS_LATE = True
+# Run tasks inline (no worker needed) — handy for local dev without Redis.
+CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER")
+CELERY_BEAT_SCHEDULE = {
+    # Hourly; each business gets its reminders at REMINDER_HOUR in its own timezone.
+    "shift-reminders": {"task": "apps.scheduling.tasks.send_shift_reminders", "schedule": 60 * 60},
+}
+
+# ---------- Messaging ----------
+# "console" logs messages instead of sending them (default, free). "twilio" sends for real.
+SMS_BACKEND = os.environ.get("SMS_BACKEND", "console")
+TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
+TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
+TWILIO_FROM_NUMBER = os.environ.get("TWILIO_FROM_NUMBER", "")  # +44... (a number, so staff can reply)
+TWILIO_MESSAGING_SERVICE_SID = os.environ.get("TWILIO_MESSAGING_SERVICE_SID", "")  # used instead of FROM if set
+TWILIO_WHATSAPP_FROM = os.environ.get("TWILIO_WHATSAPP_FROM", "")  # +44... enabled for WhatsApp
+# Public URL of this API, for Twilio delivery-status callbacks. Leave blank to skip callbacks.
+PUBLIC_API_URL = os.environ.get("PUBLIC_API_URL", "").rstrip("/")
+if SMS_BACKEND not in ("console", "twilio"):
+    raise ImproperlyConfigured("SMS_BACKEND must be 'console' or 'twilio'.")
+if SMS_BACKEND == "twilio" and not (
+    TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and (TWILIO_FROM_NUMBER or TWILIO_MESSAGING_SERVICE_SID)
+):
+    raise ImproperlyConfigured(
+        "SMS_BACKEND=twilio needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM_NUMBER or TWILIO_MESSAGING_SERVICE_SID."
+    )
+
+REMINDER_HOUR = int(os.environ.get("REMINDER_HOUR", "18"))  # evening-before shift reminders, business local time
+SCHEDULE_UPDATE_DELAY_SECONDS = 120  # wait so several quick rota edits go out as one text
+
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend",
+)
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "ShiftBrain <rota@shiftbrain.local>")
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
