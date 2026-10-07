@@ -85,6 +85,7 @@ export function WeekGrid({ schedule, roles }: { schedule: Schedule; roles: strin
           scheduleId={schedule.id}
           weekStart={week}
           roles={roles}
+          published={schedule.status === "published"}
           shift={"shift" in editing ? editing.shift : undefined}
           draft={"draft" in editing ? editing.draft : undefined}
           onClose={() => setEditing(null)}

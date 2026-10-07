@@ -14,10 +14,12 @@ export function ShiftDialog({
   shift,
   draft,
   roles,
+  published,
   onClose,
 }: {
   scheduleId: number;
   weekStart: string;
+  published: boolean;
   shift?: ScheduleShift; // editing
   draft?: ShiftDraft; // adding
   roles: string[];
@@ -145,6 +147,11 @@ export function ShiftDialog({
         {chosen && chosen.problems.length > 0 && (
           <p className="mt-4 rounded-btn bg-warning-soft px-3 py-2 text-sm text-[#B45309]">
             Saving anyway will flag this shift: {chosen.problems.join(", ").toLowerCase()}.
+          </p>
+        )}
+        {published && (
+          <p className="mt-4 text-xs text-ink-muted">
+            This rota is published. Anyone affected gets a message in about 2 minutes — several quick changes go out as one.
           </p>
         )}
         {error && (

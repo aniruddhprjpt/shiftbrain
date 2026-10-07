@@ -6,6 +6,7 @@ const NAV = [
   { href: "/schedule", label: "Rota" },
   { href: "/availability", label: "Availability" },
   { href: "/staff", label: "Team" },
+  { href: "/settings", label: "Settings" },
 ];
 
 function trialDaysLeft(business: Business): number | null {

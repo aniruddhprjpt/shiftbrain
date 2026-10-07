@@ -16,6 +16,7 @@ export interface Business {
   name: string;
   type: BusinessType;
   timezone: string;
+  shift_reminders: boolean;
   subscription_tier: SubscriptionTier;
   trial_ends_at: string | null;
   created_at: string;
@@ -212,6 +213,20 @@ export interface PortalShift {
   role: string;
 }
 
+export interface SentMessage {
+  id: number;
+  staff_id: number | null;
+  staff_name: string | null;
+  channel: Channel;
+  type: "schedule_published" | "schedule_updated" | "reminder";
+  to: string;
+  content: string;
+  status: "queued" | "sending" | "sent" | "delivered" | "failed";
+  error: string;
+  sent_at: string | null;
+  created_at: string;
+}
+
 export interface RegisterInput {
   email: string;
   password: string;
@@ -304,7 +319,7 @@ export const getMe = () => request<User>("/api/auth/me/");
 export const updateMe = (input: Partial<Pick<User, "phone">>) =>
   request<User>("/api/auth/me/", { method: "PATCH", body: input });
 
-export const updateBusiness = (input: Partial<Pick<Business, "name" | "type" | "timezone">>) =>
+export const updateBusiness = (input: Partial<Pick<Business, "name" | "type" | "timezone" | "shift_reminders">>) =>
   request<Business>("/api/auth/business/", { method: "PATCH", body: input });
 
 // ---------- Staff ----------
@@ -366,7 +381,8 @@ export const getScheduleWeek = (week?: string) =>
 export const generateSchedule = (weekStart: string) =>
   request<Schedule>("/api/scheduling/schedules/generate/", { method: "POST", body: { week_start: weekStart } });
 
-export const publishSchedule = (id: number) => request<Schedule>(`/api/scheduling/schedules/${id}/publish/`, { method: "POST" });
+export const publishSchedule = (id: number) =>
+  request<Schedule & { notified: number }>(`/api/scheduling/schedules/${id}/publish/`, { method: "POST" });
 
 export const getShiftCandidates = (
   scheduleId: number,
@@ -383,6 +399,10 @@ export const updateShift = (id: number, input: ShiftInput) =>
   request<Schedule>(`/api/scheduling/shifts/${id}/`, { method: "PATCH", body: input });
 
 export const deleteShift = (id: number) => request<Schedule>(`/api/scheduling/shifts/${id}/`, { method: "DELETE" });
+
+// ---------- Notifications (owner) ----------
+
+export const listMessages = () => request<SentMessage[]>("/api/notifications/");
 
 // ---------- Staff portal (magic link, no auth) ----------
 

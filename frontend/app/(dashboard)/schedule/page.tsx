@@ -11,7 +11,7 @@ import { publishAction } from "./actions";
 
 export const metadata = { title: "Rota" };
 
-export default async function SchedulePage({ searchParams }: { searchParams: { week?: string } }) {
+export default async function SchedulePage({ searchParams }: { searchParams: { week?: string; sent?: string } }) {
   const data = await getScheduleWeek(searchParams.week);
   const week = data.week_start;
   const overview = await getAvailabilityOverview(week);
@@ -41,13 +41,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: { w
           <div className="flex items-start gap-2">
             {schedule.status === "draft" && <GenerateButton week={week} regenerate />}
             {schedule.status === "draft" && (
-              <form action={publishAction.bind(null, schedule.id)}>
+              <form action={publishAction.bind(null, schedule.id, week)}>
                 <ConfirmButton
                   variant="primary"
                   message={
                     schedule.totals.unfilled
                       ? `${schedule.totals.unfilled} shift${schedule.totals.unfilled === 1 ? " has" : "s have"} nobody yet. Publish anyway?`
-                      : "Publish this rota? Your team will see their shifts on their personal page."
+                      : "Publish this rota? Everyone on it gets one message with their shifts."
                   }
                 >
                   Publish
@@ -57,6 +57,21 @@ export default async function SchedulePage({ searchParams }: { searchParams: { w
           </div>
         )}
       </header>
+
+      {searchParams.sent !== undefined && schedule?.status === "published" && (
+        <div role="status" className="card border-l-4 border-success px-5 py-4">
+          <p className="font-medium">Rota published.</p>
+          <p className="mt-0.5 text-sm text-ink-muted">
+            {Number(searchParams.sent) > 0
+              ? `${searchParams.sent} ${searchParams.sent === "1" ? "person has" : "people have"} been sent their shifts. `
+              : "Nobody new needed a message. "}
+            Changes you make now are sent automatically to whoever they affect.{" "}
+            <Link href="/settings#messages" className="text-accent hover:underline">
+              See messages
+            </Link>
+          </p>
+        </div>
+      )}
 
       {!data.has_templates ? (
         <EmptyState

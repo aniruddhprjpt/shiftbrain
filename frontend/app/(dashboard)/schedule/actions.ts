@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import {
   ApiError,
   copyTemplateDay,
@@ -45,9 +46,10 @@ export async function generateAction(week: string, _: ActionState): Promise<Acti
   return { ok: true };
 }
 
-export async function publishAction(scheduleId: number) {
-  await publishSchedule(scheduleId);
+export async function publishAction(scheduleId: number, week: string) {
+  const res = await publishSchedule(scheduleId);
   refresh();
+  redirect(`/schedule?week=${week}&sent=${res.notified}`);
 }
 
 export async function saveShiftAction(shiftId: number | null, input: ShiftInput): Promise<ActionState> {
