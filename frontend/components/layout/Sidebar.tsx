@@ -5,6 +5,7 @@ import { logoutAction } from "@/app/(dashboard)/actions";
 const NAV = [
   { href: "/schedule", label: "Rota" },
   { href: "/availability", label: "Availability" },
+  { href: "/demand", label: "Busy times" },
   { href: "/staff", label: "Team" },
   { href: "/settings", label: "Settings" },
 ];

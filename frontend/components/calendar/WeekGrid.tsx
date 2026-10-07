@@ -2,14 +2,28 @@
 
 import { useState } from "react";
 import type { Schedule, ScheduleShift } from "@/lib/api";
-import { staffColor } from "@/lib/colors";
+import { heat, staffColor } from "@/lib/colors";
 import { addDays, formatDayShort, formatTime } from "@/lib/format";
 import { ShiftDialog, type ShiftDraft } from "./ShiftDialog";
 
 type Editing = { shift: ScheduleShift } | { draft: ShiftDraft } | null;
 
-/** Days across, shift times down, people as coloured pills. Click a pill to change it. */
-export function WeekGrid({ schedule, roles }: { schedule: Schedule; roles: string[] }) {
+/** Average predicted level over the hours a shift band covers (overnight bands spill into the next day). */
+function bandLevel(levels: Record<string, number>, date: string, start: string, end: string): number | null {
+  const startHour = Number(start.slice(0, 2));
+  let endHour = Number(end.slice(0, 2)) + (end.slice(3) === "00" ? 0 : 1);
+  if (end <= start) endHour += 24;
+  const found: number[] = [];
+  for (let h = startHour; h < endHour; h++) {
+    const v = levels[`${h >= 24 ? addDays(date, 1) : date}|${h % 24}`];
+    if (v !== undefined) found.push(v);
+  }
+  return found.length ? found.reduce((a, b) => a + b, 0) / found.length : null;
+}
+
+/** Days across, shift times down, people as coloured pills. Click a pill to change it.
+ *  With sales data, each cell is tinted green → amber → red by predicted busyness. */
+export function WeekGrid({ schedule, roles, levels }: { schedule: Schedule; roles: string[]; levels?: Record<string, number> }) {
   const [editing, setEditing] = useState<Editing>(null);
   const week = schedule.week_start;
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
@@ -48,8 +62,14 @@ export function WeekGrid({ schedule, roles }: { schedule: Schedule; roles: strin
                   </th>
                   {days.map((d) => {
                     const shifts = cell.get(`${d}|${band}`) ?? [];
+                    const level = levels ? bandLevel(levels, d, start, end) : null;
                     return (
-                      <td key={d} className="group px-1 py-2">
+                      <td
+                        key={d}
+                        className="group px-1 py-2"
+                        style={level !== null ? { background: heat(level) } : undefined}
+                        title={level !== null ? `Predicted: ${level >= 0.66 ? "busy" : level >= 0.33 ? "steady" : "quiet"}` : undefined}
+                      >
                         <div className="flex flex-col gap-1">
                           {shifts.map((s) => (
                             <Pill key={s.id} shift={s} onClick={() => setEditing({ shift: s })} />

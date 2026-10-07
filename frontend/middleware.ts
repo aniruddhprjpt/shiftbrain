@@ -45,4 +45,4 @@ function toLogin(req: NextRequest) {
 }
 
 // Owner dashboard routes. Add new dashboard sections here.
-export const config = { matcher: ["/schedule/:path*", "/availability/:path*", "/staff/:path*", "/settings/:path*"] };
+export const config = { matcher: ["/schedule/:path*", "/availability/:path*", "/staff/:path*", "/settings/:path*", "/demand/:path*"] };

@@ -13,6 +13,12 @@ const PALETTE = [
   "bg-[#ECEDF3] text-[#41455E] ring-[#D7D9E4]",
 ] as const;
 
+/** Demand heat: 0 = quiet (green) → 0.5 amber → 1 busy (red). Subtle by default for overlays. */
+export function heat(level: number, strength = 0.14): string {
+  const l = Math.max(0, Math.min(1, level));
+  return `hsla(${Math.round(140 - 140 * l)}, 80%, 48%, ${(0.04 + strength * l).toFixed(3)})`;
+}
+
 export function staffColor(staffId: number): string {
   return PALETTE[staffId % PALETTE.length] ?? PALETTE[0];
 }

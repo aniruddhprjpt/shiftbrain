@@ -44,6 +44,13 @@ export function formatTime(hhmm: string): string {
   return m ? `${h12}:${String(m).padStart(2, "0")}${suffix}` : `${h12}${suffix}`;
 }
 
+/** 18 → "6pm", 24 → "midnight" */
+export function formatHour(hour: number): string {
+  if (hour === 0 || hour === 24) return "midnight";
+  if (hour === 12) return "noon";
+  return hour < 12 ? `${hour}am` : `${hour - 12}pm`;
+}
+
 /** +447700900123 → 07700 900123 (how UK owners write numbers). */
 export function formatUkPhone(e164: string): string {
   return e164.startsWith("+44") ? `0${e164.slice(3, 7)} ${e164.slice(7)}` : e164;

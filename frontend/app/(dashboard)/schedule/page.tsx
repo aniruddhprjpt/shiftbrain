@@ -4,7 +4,9 @@ import { WeekGrid } from "@/components/calendar/WeekGrid";
 import { ConfirmButton } from "@/components/staff/ConfirmButton";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { getAvailabilityOverview, getScheduleWeek, type Schedule } from "@/lib/api";
+import { HeatLegend } from "@/components/demand/DemandHeatmap";
+import { StaffingTips } from "@/components/demand/StaffingTips";
+import { getAvailabilityOverview, getDemandWeek, getScheduleWeek, type Schedule } from "@/lib/api";
 import { staffColor } from "@/lib/colors";
 import { addDays, formatDayMonth, formatDayShort, gbp } from "@/lib/format";
 import { publishAction } from "./actions";
@@ -14,7 +16,8 @@ export const metadata = { title: "Rota" };
 export default async function SchedulePage({ searchParams }: { searchParams: { week?: string; sent?: string } }) {
   const data = await getScheduleWeek(searchParams.week);
   const week = data.week_start;
-  const overview = await getAvailabilityOverview(week);
+  const [overview, demand] = await Promise.all([getAvailabilityOverview(week), getDemandWeek(week)]);
+  const levels = demand.enabled ? Object.fromEntries(demand.hours.map((h) => [`${h.date}|${h.hour}`, h.level])) : undefined;
   const { schedule } = data;
   const roles = Array.from(new Set(overview.staff.flatMap((s) => s.role_tags))).sort();
   const noReply = overview.staff.filter((s) => s.source === "none").length;
@@ -105,11 +108,32 @@ export default async function SchedulePage({ searchParams }: { searchParams: { w
         </div>
       ) : (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
-          <div className="min-w-0">
-            <WeekGrid schedule={schedule} roles={roles} />
+          <div className="min-w-0 space-y-3">
+            <WeekGrid schedule={schedule} roles={roles} levels={levels} />
+            {levels && <HeatLegend />}
           </div>
           <aside className="space-y-6">
             <Alerts schedule={schedule} noReply={noReply} week={week} />
+            <section className="card p-5" aria-labelledby="busy-heading">
+              <h2 id="busy-heading" className="font-semibold">
+                Busy times
+              </h2>
+              {demand.enabled ? (
+                <div className="mt-3 space-y-3">
+                  <StaffingTips tips={demand.recommendations} limit={3} />
+                  <Link href={`/demand?week=${week}`} className="block text-sm text-accent hover:underline">
+                    See the forecast →
+                  </Link>
+                </div>
+              ) : (
+                <p className="mt-2 text-sm text-ink-muted">
+                  <Link href="/demand" className="text-accent hover:underline">
+                    Upload past sales
+                  </Link>{" "}
+                  to see when you&apos;ll be busy and where the rota is thin.
+                </p>
+              )}
+            </section>
             <CostSummary schedule={schedule} />
             <Link href="/schedule/setup" className="block text-sm text-ink-muted transition-colors hover:text-ink">
               Edit usual shifts →

@@ -227,6 +227,46 @@ export interface SentMessage {
   created_at: string;
 }
 
+export interface DemandStatus {
+  has_data: boolean;
+  days_of_data: number;
+  first_date: string | null;
+  last_date: string | null;
+  min_days_for_model: number;
+  method: "model" | "average" | null;
+  mae_pct: number | null;
+  trained_at: string | null;
+  training: boolean;
+}
+
+export interface DemandUploadResult {
+  rows_read: number;
+  rows_skipped: number;
+  errors: string[];
+  hours_imported: number;
+  from_date: string;
+  to_date: string;
+  status: DemandStatus;
+}
+
+export interface StaffingTip {
+  date: string;
+  start_hour: number;
+  end_hour: number;
+  kind: "under" | "over";
+  needed: number;
+  scheduled: number;
+  source: "rota" | "usual shifts";
+}
+
+export interface DemandWeek {
+  week_start: string;
+  enabled: boolean;
+  method: "model" | "average" | null;
+  hours: { date: string; hour: number; demand: number; level: number }[];
+  recommendations: StaffingTip[];
+}
+
 export interface RegisterInput {
   email: string;
   password: string;
@@ -278,7 +318,8 @@ interface RequestOptions {
 
 async function request<T>(path: string, { method = "GET", body, auth = true, token }: RequestOptions = {}): Promise<T> {
   const h: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) h["Content-Type"] = "application/json";
+  const isForm = body instanceof FormData; // fetch sets the multipart boundary itself
+  if (body !== undefined && !isForm) h["Content-Type"] = "application/json";
   const access = token ?? (auth ? cookies().get(ACCESS_COOKIE)?.value : undefined);
   if (access) h.Authorization = `Bearer ${access}`;
   // Forward the real client IP so Django's rate limits apply per visitor, not per Next.js server.
@@ -290,7 +331,7 @@ async function request<T>(path: string, { method = "GET", body, auth = true, tok
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers: h,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       cache: "no-store",
     });
   } catch {
@@ -399,6 +440,21 @@ export const updateShift = (id: number, input: ShiftInput) =>
   request<Schedule>(`/api/scheduling/shifts/${id}/`, { method: "PATCH", body: input });
 
 export const deleteShift = (id: number) => request<Schedule>(`/api/scheduling/shifts/${id}/`, { method: "DELETE" });
+
+// ---------- Demand prediction (owner) ----------
+
+export const getDemandStatus = () => request<DemandStatus>("/api/predict/");
+
+export const deleteDemandData = () => request<DemandStatus>("/api/predict/", { method: "DELETE" });
+
+export const uploadDemandCsv = (file: File) => {
+  const form = new FormData();
+  form.append("file", file);
+  return request<DemandUploadResult>("/api/predict/upload/", { method: "POST", body: form });
+};
+
+export const getDemandWeek = (week?: string) =>
+  request<DemandWeek>(`/api/predict/week/${week ? `?week=${encodeURIComponent(week)}` : ""}`);
 
 // ---------- Notifications (owner) ----------
 
