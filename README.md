@@ -43,6 +43,13 @@ cd frontend && npm run typecheck
 - Set `PUBLIC_API_URL` so Twilio can post delivery receipts to `/api/notifications/twilio/status/` (signature-checked).
 - Running without Docker/Redis? Set `CELERY_TASK_ALWAYS_EAGER=1` so tasks run inline.
 
+## Plans & billing
+
+- **Starter £19** (15 staff, email notifications) · **Pro £49** (50 staff, texts/WhatsApp, sick cover agent, busy-time predictions, print/PDF) · **14-day trial** of Pro, no card. Limits live in `backend/apps/billing/plans.py`.
+- After the trial without a plan: everything stays viewable; generating/publishing rotas returns 402 until a plan is chosen.
+- Stripe: create two monthly GBP prices, set `STRIPE_*`, and point a webhook at `/api/billing/webhook/` for `checkout.session.completed` and `customer.subscription.*`. Subscribing during the trial defers the first charge to the trial's end. Enable the Customer Portal in Stripe for plan changes/cancellation.
+- Without `STRIPE_SECRET_KEY` and with `DJANGO_DEBUG=1`, checkout switches plan instantly (stub) so the flow can be tested locally.
+
 ## Sick cover
 
 - Staff tap "Can't make it?" on their page, or text **SICK** (for a shift in the next 48h).

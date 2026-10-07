@@ -4,6 +4,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from apps.billing.plans import access
 from apps.phone import normalise_uk_mobile
 
 from .models import Business, User
@@ -19,10 +20,15 @@ def _clean_phone(value: str) -> str:
 
 
 class BusinessSerializer(serializers.ModelSerializer):
+    access = serializers.SerializerMethodField()
+
     class Meta:
         model = Business
-        fields = ["id", "name", "type", "timezone", "shift_reminders", "subscription_tier", "trial_ends_at", "created_at"]
+        fields = ["id", "name", "type", "timezone", "shift_reminders", "subscription_tier", "trial_ends_at", "access", "created_at"]
         read_only_fields = ["id", "subscription_tier", "trial_ends_at", "created_at"]
+
+    def get_access(self, business) -> dict:
+        return access(business).as_dict()
 
     def validate_name(self, value):
         value = value.strip()

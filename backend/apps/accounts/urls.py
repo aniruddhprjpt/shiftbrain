@@ -10,4 +10,5 @@ urlpatterns = [
     path("logout/", TokenBlacklistView.as_view(), name="logout"),
     path("me/", views.MeView.as_view(), name="me"),
     path("business/", views.BusinessView.as_view(), name="business"),
+    path("onboarding/", views.OnboardingView.as_view(), name="onboarding"),
 ]

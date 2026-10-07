@@ -73,7 +73,9 @@ def generate_schedule(business, week_start: date) -> Schedule:
 
     from apps.prediction.services import forecast_week, slot_demand_level  # optional: works with no sales data
 
-    forecaster, preds = forecast_week(business, week_start)
+    from apps.billing.plans import PREDICTION, has
+
+    forecaster, preds = forecast_week(business, week_start) if has(business, PREDICTION) else (None, {})
     slots = [
         engine.Slot(i, *engine.bounds(d, s, e), role, demand=slot_demand_level(forecaster, preds, d, s, e))
         for i, (d, s, e, role) in enumerate(needed)

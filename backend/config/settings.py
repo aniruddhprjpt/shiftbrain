@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.prediction",
     "apps.callout",
+    "apps.billing",
 ]
 
 MIDDLEWARE = [
@@ -165,7 +166,16 @@ if SMS_BACKEND == "twilio" and not (
         "SMS_BACKEND=twilio needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM_NUMBER or TWILIO_MESSAGING_SERVICE_SID."
     )
 
-REMINDER_HOUR = int(os.environ.get("REMINDER_HOUR", "18"))  # evening-before shift reminders, business local time
+# ---------- Billing (Stripe) ----------
+# Without a secret key, checkout runs in stub mode when DEBUG is on (plan switches instantly), else 503.
+STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+STRIPE_PRICE_STARTER = os.environ.get("STRIPE_PRICE_STARTER", "")  # price_... for £19/month
+STRIPE_PRICE_PRO = os.environ.get("STRIPE_PRICE_PRO", "")  # price_... for £49/month
+if STRIPE_SECRET_KEY and not (STRIPE_WEBHOOK_SECRET and STRIPE_PRICE_STARTER and STRIPE_PRICE_PRO):
+    raise ImproperlyConfigured("STRIPE_SECRET_KEY needs STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_STARTER and STRIPE_PRICE_PRO too.")
+
+REMINDER_HOUR =int(os.environ.get("REMINDER_HOUR", "18"))  # evening-before shift reminders, business local time
 SCHEDULE_UPDATE_DELAY_SECONDS = 120  # wait so several quick rota edits go out as one text
 
 EMAIL_BACKEND = os.environ.get(

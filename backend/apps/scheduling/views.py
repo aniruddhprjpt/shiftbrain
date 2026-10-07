@@ -11,12 +11,24 @@ from rest_framework.response import Response
 from apps.accounts.permissions import HasBusiness
 from apps.availability.models import monday_of
 from apps.availability.serializers import parse_week
+from apps.billing.permissions import require_active
 from apps.staff.views import PortalView
 
 from .models import Schedule, Shift, ShiftTemplate
 from .notify import notify_schedule_published, queue_rota_updates
 from .serializers import CopyDaySerializer, GenerateSerializer, ShiftTemplateSerializer, ShiftWriteSerializer
 from .services import ScheduleLocked, generate_schedule, rank_candidates, schedule_payload
+
+
+EVERY_DAY, MON_FRI, MON_SAT, TUE_SAT, TUE_SUN = range(7), range(5), range(6), range(1, 6), range(1, 7)
+# (weekdays, start, end, people) — deliberately simple; owners tweak from here.
+PRESETS = {
+    "cafe": [(EVERY_DAY, time(7), time(15), 2), (EVERY_DAY, time(11), time(18), 1)],
+    "restaurant": [(TUE_SUN, time(11), time(16), 2), (TUE_SUN, time(17), time(23), 3)],
+    "retail": [(MON_SAT, time(9), time(17, 30), 2), (MON_SAT, time(12), time(18), 1), ([6], time(10), time(16), 2)],
+    "salon": [(TUE_SAT, time(9), time(17, 30), 2)],
+    "other": [(MON_FRI, time(9), time(17), 2)],
+}
 
 
 class ShiftTemplateViewSet(viewsets.ModelViewSet):
@@ -29,6 +41,20 @@ class ShiftTemplateViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(business=self.request.user.business)
+
+    @action(detail=False, methods=["post"])
+    @transaction.atomic
+    def preset(self, request):
+        """One click to a sensible starting week for the business type. Only when nothing's set up yet."""
+        if self.get_queryset().exists():
+            return Response({"detail": "You've already set up shifts — edit them below."}, status=status.HTTP_400_BAD_REQUEST)
+        business = request.user.business
+        ShiftTemplate.objects.bulk_create(
+            ShiftTemplate(business=business, weekday=day, start_time=start, end_time=end, headcount=n)
+            for days, start, end, n in PRESETS.get(business.type, PRESETS["other"])
+            for day in days
+        )
+        return Response(self.get_serializer(self.get_queryset(), many=True).data, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=["post"], url_path="copy-day")
     @transaction.atomic
@@ -74,6 +100,7 @@ class ScheduleViewSet(viewsets.GenericViewSet):
         s = GenerateSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         business = request.user.business
+        require_active(business)
         week = monday_of(s.validated_data["week_start"])
         if week < monday_of(business.today()):
             raise ValidationError({"week_start": "That week has already passed."})
@@ -88,12 +115,13 @@ class ScheduleViewSet(viewsets.GenericViewSet):
     @action(detail=True, methods=["post"])
     def publish(self, request, pk=None):
         schedule = self.get_object()
-        notified = 0
+        notified, unreachable = 0, []
         if schedule.status != Schedule.Status.PUBLISHED:
+            require_active(schedule.business)
             with transaction.atomic():
                 schedule.publish()
-                notified = notify_schedule_published(schedule)
-        return Response({**schedule_payload(schedule), "notified": notified})
+                notified, unreachable = notify_schedule_published(schedule)
+        return Response({**schedule_payload(schedule), "notified": notified, "unreachable": unreachable})
 
     @action(detail=True, methods=["get"])
     def candidates(self, request, pk=None):

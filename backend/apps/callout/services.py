@@ -19,6 +19,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.billing.plans import SICK_COVER, has
 from apps.notifications.models import Notification
 from apps.notifications.services import notify, notify_owner, pick_route
 from apps.scheduling import engine
@@ -118,7 +119,10 @@ def start_callout(shift: Shift, staff: StaffMember, reason: str = "", via: str =
         callout = Callout.objects.create(shift=shift, staff=staff, reason=reason.strip()[:200], via=via)
         shift.staff, shift.is_override, shift.confidence = None, True, None
         shift.save(update_fields=["staff", "is_override", "confidence"])
-        dispatch(callout, now)
+        if has(shift.schedule.business, SICK_COVER):
+            dispatch(callout, now)
+        else:
+            escalate(callout, now)  # Starter: no automatic outreach — the owner hears straight away
     return callout
 
 

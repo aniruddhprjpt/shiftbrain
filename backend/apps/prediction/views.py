@@ -10,6 +10,8 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import HasBusiness
 from apps.availability.models import monday_of
 from apps.availability.serializers import parse_week
+from apps.billing.permissions import require_feature
+from apps.billing.plans import PREDICTION, has
 
 from .csv_import import CsvImportError
 from .ml import MIN_DAYS_FOR_MODEL
@@ -25,6 +27,7 @@ def status_payload(business) -> dict:
     dm = DemandModel.objects.filter(business=business).first()
     return {
         "has_data": bool(agg["days"]),
+        "locked": not has(business, PREDICTION),
         "days_of_data": agg["days"],
         "last_date": agg["last"],
         "first_date": dm.first_date if dm else None,
@@ -56,10 +59,11 @@ class DemandUploadView(APIView):
     parser_classes = [MultiPartParser]
 
     def post(self, request):
+        business = request.user.business
+        require_feature(business, PREDICTION, "Busy-time predictions")
         upload = request.FILES.get("file")
         if upload is None:
             return Response({"detail": "Choose a CSV file to upload."}, status=status.HTTP_400_BAD_REQUEST)
-        business = request.user.business
         try:
             result = import_csv(business, upload.read())
         except CsvImportError as e:
@@ -87,13 +91,15 @@ class DemandWeekView(APIView):
     def get(self, request):
         business = request.user.business
         week = parse_week(request.query_params.get("week"), monday_of(business.today()) + timedelta(weeks=1))
-        f, preds = forecast_week(business, week)
+        locked = not has(business, PREDICTION)
+        f, preds = (None, {}) if locked else forecast_week(business, week)
         if f is None:
-            return Response({"week_start": week, "enabled": False, "method": None, "hours": [], "recommendations": []})
+            return Response({"week_start": week, "enabled": False, "locked": locked, "method": None, "hours": [], "recommendations": []})
         return Response(
             {
                 "week_start": week,
                 "enabled": True,
+                "locked": False,
                 "method": f.method,
                 "hours": [
                     {"date": d, "hour": h, "demand": round(v, 1), "level": round(f.level(v), 2)} for (d, h), v in sorted(preds.items())

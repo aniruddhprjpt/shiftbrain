@@ -8,7 +8,8 @@ from django.core.cache import cache
 from django.db import transaction
 
 from apps.notifications.models import Notification
-from apps.notifications.services import notify
+from apps.billing.plans import SMS, has
+from apps.notifications.services import notify, pick_route
 
 from .models import Schedule, Shift
 
@@ -60,11 +61,15 @@ def send_rota_message(schedule: Schedule, staff) -> Notification | None:
     return notify(staff, kind, body, f"{prefix}{told.count() + 1}:{digest}")
 
 
-def notify_schedule_published(schedule: Schedule) -> int:
-    """One message per person with all their shifts — not one per shift. Returns how many were queued."""
+def notify_schedule_published(schedule: Schedule) -> tuple[int, list[str]]:
+    """One message per person with all their shifts — not one per shift.
+    Returns (how many were queued, names of people we had no way to reach on this plan)."""
     staff_ids = schedule.shifts.filter(staff__isnull=False, staff__is_active=True).values_list("staff_id", flat=True).distinct()
-    staff = schedule.business.staff_members.filter(id__in=list(staff_ids))
-    return sum(1 for s in staff if send_rota_message(schedule, s))
+    staff = list(schedule.business.staff_members.filter(id__in=list(staff_ids)))
+    texts_allowed = has(schedule.business, SMS)
+    unreachable = [s.name for s in staff if pick_route(s, texts_allowed) is None]
+    sent = sum(1 for s in staff if s.name not in unreachable and send_rota_message(schedule, s))
+    return sent, unreachable
 
 
 def queue_rota_updates(schedule: Schedule, staff_ids) -> None:

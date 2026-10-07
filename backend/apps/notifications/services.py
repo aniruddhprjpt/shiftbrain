@@ -2,6 +2,7 @@ import logging
 
 from django.db import transaction
 
+from apps.billing.plans import SMS, has
 from apps.staff.models import StaffMember
 
 from .models import Notification
@@ -17,9 +18,12 @@ def sms_safe(text: str) -> str:
     return text.translate(_SMS_SAFE)
 
 
-def pick_route(staff: StaffMember) -> tuple[str, str] | None:
-    """(channel, address) honouring the person's preference, falling back to whatever we have."""
+def pick_route(staff: StaffMember, texts_allowed: bool = True) -> tuple[str, str] | None:
+    """(channel, address) honouring the person's preference, falling back to whatever we have.
+    Without texts on the plan (Starter), it's email or nothing."""
     order = [staff.preferred_channel] + [c for c in (Notification.Channel.SMS, Notification.Channel.EMAIL) if c != staff.preferred_channel]
+    if not texts_allowed:
+        order = [Notification.Channel.EMAIL]
     for channel in order:
         address = staff.email if channel == Notification.Channel.EMAIL else staff.phone
         if address:
@@ -32,8 +36,11 @@ def notify(staff: StaffMember, type: str, body: str, dedupe_key: str, channel: s
 
     The message is sent after the surrounding transaction commits, by a Celery task.
     """
+    texts_allowed = has(staff.business, SMS)
+    if channel is not None and channel != Notification.Channel.EMAIL and not texts_allowed:
+        channel = None  # plan doesn't include texts — reroute to email
     if channel is None:
-        route = pick_route(staff)
+        route = pick_route(staff, texts_allowed)
     else:
         address = staff.email if channel == Notification.Channel.EMAIL else staff.phone
         route = (channel, address) if address else None
@@ -48,7 +55,8 @@ def notify_owner(business, type: str, body: str, dedupe_key: str) -> Notificatio
     owner = business.owner
     if owner is None:
         return None
-    route = (Notification.Channel.SMS, owner.phone) if owner.phone else (Notification.Channel.EMAIL, owner.email)
+    texts = owner.phone and has(business, SMS)
+    route = (Notification.Channel.SMS, owner.phone) if texts else (Notification.Channel.EMAIL, owner.email)
     return _queue(business.id, None, *route, type, body, dedupe_key)
 
 

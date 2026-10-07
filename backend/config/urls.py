@@ -29,5 +29,6 @@ urlpatterns = [
     path("api/notifications/", include("apps.notifications.urls")),
     path("api/predict/", include("apps.prediction.urls")),
     path("api/callouts/", include("apps.callout.urls")),
+    path("api/billing/", include("apps.billing.urls")),
     path("api/portal/<str:token>/", include(portal_urls)),
 ]

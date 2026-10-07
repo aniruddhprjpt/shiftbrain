@@ -38,6 +38,28 @@ class MeView(generics.RetrieveUpdateAPIView):
         return self.request.user
 
 
+class OnboardingView(generics.GenericAPIView):
+    """Progress towards a first published rota — drives the "Getting started" checklist."""
+
+    permission_classes = [HasBusiness]
+
+    def get(self, request):
+        from apps.availability.models import Availability
+        from apps.scheduling.models import Schedule
+
+        business = request.user.business
+        schedules = Schedule.objects.filter(business=business)
+        return Response(
+            {
+                "staff": business.staff_members.filter(is_active=True).count(),
+                "shifts_set_up": business.shift_templates.exists(),
+                "availability_replies": Availability.objects.filter(staff__business=business).values("staff").distinct().count(),
+                "generated": schedules.exists(),
+                "published": schedules.filter(status=Schedule.Status.PUBLISHED).exists(),
+            }
+        )
+
+
 class BusinessView(generics.RetrieveUpdateAPIView):
     permission_classes = [HasBusiness, IsOwnerOrReadOnly]
     serializer_class = BusinessSerializer
