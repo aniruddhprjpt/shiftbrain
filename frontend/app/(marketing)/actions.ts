@@ -22,7 +22,7 @@ export async function loginAction(_: AuthFormState, form: FormData): Promise<Aut
     if (e instanceof ApiError && e.status === 401) return { error: "That email and password don't match." };
     return { error: e instanceof ApiError ? e.message : "Something went wrong. Please try again." };
   }
-  redirect("/staff");
+  redirect("/schedule");
 }
 
 export async function signupAction(_: AuthFormState, form: FormData): Promise<AuthFormState> {

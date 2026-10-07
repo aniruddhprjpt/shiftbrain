@@ -1,0 +1,212 @@
+import Link from "next/link";
+import { GenerateButton } from "@/components/calendar/GenerateButton";
+import { WeekGrid } from "@/components/calendar/WeekGrid";
+import { ConfirmButton } from "@/components/staff/ConfirmButton";
+import { ButtonLink } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { getAvailabilityOverview, getScheduleWeek, type Schedule } from "@/lib/api";
+import { staffColor } from "@/lib/colors";
+import { addDays, formatDayMonth, formatDayShort, gbp } from "@/lib/format";
+import { publishAction } from "./actions";
+
+export const metadata = { title: "Rota" };
+
+export default async function SchedulePage({ searchParams }: { searchParams: { week?: string } }) {
+  const data = await getScheduleWeek(searchParams.week);
+  const week = data.week_start;
+  const overview = await getAvailabilityOverview(week);
+  const { schedule } = data;
+  const roles = Array.from(new Set(overview.staff.flatMap((s) => s.role_tags))).sort();
+  const noReply = overview.staff.filter((s) => s.source === "none").length;
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight">Rota</h1>
+          <nav aria-label="Week" className="flex items-center gap-1">
+            <Link href={`/schedule?week=${addDays(week, -7)}`} aria-label="Previous week" className="rounded-btn px-2.5 py-1.5 text-ink-muted transition-colors hover:bg-white hover:text-ink">
+              ←
+            </Link>
+            <span className="min-w-[8.5rem] text-center font-medium">
+              {formatDayMonth(week)} – {formatDayMonth(addDays(week, 6))}
+            </span>
+            <Link href={`/schedule?week=${addDays(week, 7)}`} aria-label="Next week" className="rounded-btn px-2.5 py-1.5 text-ink-muted transition-colors hover:bg-white hover:text-ink">
+              →
+            </Link>
+          </nav>
+          {schedule && <StatusBadge status={schedule.status} />}
+        </div>
+        {schedule && (
+          <div className="flex items-start gap-2">
+            {schedule.status === "draft" && <GenerateButton week={week} regenerate />}
+            {schedule.status === "draft" && (
+              <form action={publishAction.bind(null, schedule.id)}>
+                <ConfirmButton
+                  variant="primary"
+                  message={
+                    schedule.totals.unfilled
+                      ? `${schedule.totals.unfilled} shift${schedule.totals.unfilled === 1 ? " has" : "s have"} nobody yet. Publish anyway?`
+                      : "Publish this rota? Your team will see their shifts on their personal page."
+                  }
+                >
+                  Publish
+                </ConfirmButton>
+              </form>
+            )}
+          </div>
+        )}
+      </header>
+
+      {!data.has_templates ? (
+        <EmptyState
+          title="First, tell us your usual shifts"
+          body="When are you open and who do you need? Set up one day and copy it — takes about two minutes."
+          action={<ButtonLink href="/schedule/setup">Set up shifts</ButtonLink>}
+        />
+      ) : overview.staff.length === 0 ? (
+        <EmptyState title="Add your team" body="ShiftBrain needs people to put on the rota." action={<ButtonLink href="/staff/new">Add team member</ButtonLink>} />
+      ) : !schedule ? (
+        <div className="card flex flex-col items-center px-6 py-14 text-center">
+          <h2 className="text-xl font-semibold">Build this week&apos;s rota in one click</h2>
+          <p className="mt-2 max-w-md text-[15px] text-ink-muted">
+            ShiftBrain matches your shifts to people&apos;s availability and roles, keeps everyone within legal hours and rest breaks, and shares the hours out
+            fairly.
+          </p>
+          <p className="mt-4 text-sm text-ink-muted">
+            {overview.staff.length - noReply} of {overview.staff.length} have sent availability
+            {noReply > 0 && (
+              <>
+                {" · "}
+                <Link href={`/availability?week=${week}`} className="text-accent hover:underline">
+                  see who&apos;s missing
+                </Link>
+              </>
+            )}
+          </p>
+          <div className="mt-8">
+            <GenerateButton week={week} large />
+          </div>
+        </div>
+      ) : (
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="min-w-0">
+            <WeekGrid schedule={schedule} roles={roles} />
+          </div>
+          <aside className="space-y-6">
+            <Alerts schedule={schedule} noReply={noReply} week={week} />
+            <CostSummary schedule={schedule} />
+            <Link href="/schedule/setup" className="block text-sm text-ink-muted transition-colors hover:text-ink">
+              Edit usual shifts →
+            </Link>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: Schedule["status"] }) {
+  return status === "published" ? (
+    <span className="rounded-full bg-success-soft px-2.5 py-1 text-xs font-medium text-[#15803D]">Published</span>
+  ) : (
+    <span className="rounded-full bg-line px-2.5 py-1 text-xs font-medium text-ink-muted">Draft</span>
+  );
+}
+
+function Alerts({ schedule, noReply, week }: { schedule: Schedule; noReply: number; week: string }) {
+  const flagged = schedule.shifts.filter((s) => s.staff_id !== null && s.warnings.length > 0);
+  // One line per problem: a weekly-limit breach is about the person (no day), and a rest/clash
+  // breach shows up on both shifts involved — de-duplicating the text collapses both.
+  const issueList = Array.from(
+    new Set(
+      flagged.flatMap((s) =>
+        s.warnings.map((w) => `${w.includes("weekly limit") ? "" : `${formatDayShort(s.date)} · `}${s.staff_name?.split(" ")[0]}: ${w.toLowerCase()}`),
+      ),
+    ),
+  );
+  const { unfilled } = schedule.totals;
+  const allGood = unfilled === 0 && flagged.length === 0 && noReply === 0;
+  return (
+    <section className="card p-5" aria-labelledby="alerts-heading">
+      <h2 id="alerts-heading" className="font-semibold">
+        Alerts
+      </h2>
+      {allGood ? (
+        <p className="mt-2 text-sm text-[#15803D]">✓ Every shift is filled and every rule is met.</p>
+      ) : (
+        <ul className="mt-3 space-y-3 text-sm">
+          {unfilled > 0 && (
+            <li className="flex gap-2">
+              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-danger" aria-hidden />
+              <span>
+                <strong>{unfilled}</strong> shift{unfilled === 1 ? "" : "s"} with nobody — click a red one to pick someone.
+              </span>
+            </li>
+          )}
+          {flagged.length > 0 && (
+            <li className="flex gap-2">
+              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden />
+              <span>
+                <strong>{flagged.length}</strong> shift{flagged.length === 1 ? " breaks" : "s break"} a rule:
+                <ul className="mt-1 space-y-0.5 text-ink-muted">
+                  {issueList.slice(0, 5).map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                  {issueList.length > 5 && <li>…and {issueList.length - 5} more</li>}
+                </ul>
+              </span>
+            </li>
+          )}
+          {noReply > 0 && (
+            <li className="flex gap-2">
+              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ink-faint" aria-hidden />
+              <span>
+                <Link href={`/availability?week=${week}`} className="hover:text-accent">
+                  <strong>{noReply}</strong> {noReply === 1 ? "person hasn't" : "people haven't"} sent availability
+                </Link>
+              </span>
+            </li>
+          )}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function CostSummary({ schedule }: { schedule: Schedule }) {
+  return (
+    <section className="card p-5" aria-labelledby="cost-heading">
+      <h2 id="cost-heading" className="font-semibold">
+        This week
+      </h2>
+      <dl className="mt-3 grid grid-cols-2 gap-3">
+        <div>
+          <dt className="text-xs text-ink-muted">Wage cost</dt>
+          <dd className="text-xl font-semibold tabular-nums">{gbp.format(Number(schedule.totals.cost))}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-ink-muted">Hours</dt>
+          <dd className="text-xl font-semibold tabular-nums">{schedule.totals.hours}</dd>
+        </div>
+      </dl>
+      {schedule.staff_summary.length > 0 && (
+        <ul className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
+          {schedule.staff_summary.map((s) => {
+            const nearLimit = s.hours >= s.max_hours * 0.9;
+            return (
+              <li key={s.staff_id} className="flex items-center gap-2">
+                <span className={`h-2.5 w-2.5 shrink-0 rounded-full ring-1 ${staffColor(s.staff_id)}`} aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                <span className={`tabular-nums ${s.hours > s.max_hours ? "font-medium text-danger" : nearLimit ? "text-[#B45309]" : "text-ink-muted"}`}>
+                  {s.hours}/{s.max_hours}h
+                </span>
+                <span className="w-16 text-right tabular-nums text-ink-muted">{gbp.format(Number(s.cost))}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

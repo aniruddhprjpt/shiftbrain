@@ -137,6 +137,81 @@ export interface AvailabilityOverview {
   staff: StaffWeekAvailability[];
 }
 
+export interface ShiftTemplate {
+  id: number;
+  weekday: number; // 0 = Monday
+  start_time: string; // "HH:MM"
+  end_time: string; // at or before start = past midnight
+  role: string; // "" = anyone
+  headcount: number;
+}
+
+export type ShiftTemplateInput = Omit<ShiftTemplate, "id">;
+
+export interface ScheduleShift {
+  id: number;
+  date: string;
+  start_time: string;
+  end_time: string;
+  role_required: string;
+  staff_id: number | null;
+  staff_name: string | null;
+  is_override: boolean;
+  confidence: number | null;
+  hours: number;
+  warnings: string[];
+}
+
+export interface StaffWeekSummary {
+  staff_id: number;
+  name: string;
+  hours: number;
+  max_hours: number;
+  shifts: number;
+  cost: string; // GBP decimal string
+}
+
+export interface Schedule {
+  id: number;
+  week_start: string;
+  status: "draft" | "published";
+  generated_by: "ai" | "manual";
+  published_at: string | null;
+  shifts: ScheduleShift[];
+  staff_summary: StaffWeekSummary[];
+  totals: { shifts: number; unfilled: number; with_warnings: number; hours: number; cost: string };
+}
+
+export interface ScheduleWeek {
+  week_start: string;
+  has_templates: boolean;
+  schedule: Schedule | null;
+}
+
+export interface ShiftInput {
+  schedule?: number;
+  staff?: number | null;
+  date?: string;
+  start_time?: string;
+  end_time?: string;
+  role_required?: string;
+}
+
+export interface ShiftCandidate {
+  staff_id: number;
+  name: string;
+  problems: string[];
+  score: number; // 0–1
+  hours_this_week: number;
+}
+
+export interface PortalShift {
+  date: string;
+  start_time: string;
+  end_time: string;
+  role: string;
+}
+
 export interface RegisterInput {
   email: string;
   password: string;
@@ -270,7 +345,48 @@ export const listTimeOff = (status?: TimeOffStatus) =>
 export const decideTimeOff = (id: number, approve: boolean) =>
   request<TimeOffRequest>(`/api/availability/time-off/${id}/${approve ? "approve" : "decline"}/`, { method: "POST" });
 
+// ---------- Scheduling (owner) ----------
+
+export const listTemplates = () => request<ShiftTemplate[]>("/api/scheduling/templates/");
+
+export const createTemplate = (input: ShiftTemplateInput) =>
+  request<ShiftTemplate>("/api/scheduling/templates/", { method: "POST", body: input });
+
+export const deleteTemplate = (id: number) => request<void>(`/api/scheduling/templates/${id}/`, { method: "DELETE" });
+
+export const copyTemplateDay = (fromWeekday: number, toWeekdays: number[]) =>
+  request<ShiftTemplate[]>("/api/scheduling/templates/copy-day/", {
+    method: "POST",
+    body: { from_weekday: fromWeekday, to_weekdays: toWeekdays },
+  });
+
+export const getScheduleWeek = (week?: string) =>
+  request<ScheduleWeek>(`/api/scheduling/schedules/${week ? `?week=${encodeURIComponent(week)}` : ""}`);
+
+export const generateSchedule = (weekStart: string) =>
+  request<Schedule>("/api/scheduling/schedules/generate/", { method: "POST", body: { week_start: weekStart } });
+
+export const publishSchedule = (id: number) => request<Schedule>(`/api/scheduling/schedules/${id}/publish/`, { method: "POST" });
+
+export const getShiftCandidates = (
+  scheduleId: number,
+  q: { date: string; start: string; end: string; role: string; exclude?: number },
+) => {
+  const params = new URLSearchParams({ date: q.date, start: q.start, end: q.end, role: q.role });
+  if (q.exclude) params.set("exclude", String(q.exclude));
+  return request<ShiftCandidate[]>(`/api/scheduling/schedules/${scheduleId}/candidates/?${params}`);
+};
+
+export const createShift = (input: ShiftInput) => request<Schedule>("/api/scheduling/shifts/", { method: "POST", body: input });
+
+export const updateShift = (id: number, input: ShiftInput) =>
+  request<Schedule>(`/api/scheduling/shifts/${id}/`, { method: "PATCH", body: input });
+
+export const deleteShift = (id: number) => request<Schedule>(`/api/scheduling/shifts/${id}/`, { method: "DELETE" });
+
 // ---------- Staff portal (magic link, no auth) ----------
+
+export const listPortalShifts = (token: string) => request<PortalShift[]>(portal(token, "shifts/"), { auth: false });
 
 const portal = (token: string, path = "") => `/api/portal/${encodeURIComponent(token)}/${path}`;
 

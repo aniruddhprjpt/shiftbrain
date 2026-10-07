@@ -3,6 +3,7 @@ import type { Business } from "@/lib/api";
 import { logoutAction } from "@/app/(dashboard)/actions";
 
 const NAV = [
+  { href: "/schedule", label: "Rota" },
   { href: "/availability", label: "Availability" },
   { href: "/staff", label: "Team" },
 ];
@@ -18,7 +19,7 @@ export function Sidebar({ business }: { business: Business }) {
     <aside className="border-b border-line bg-white md:fixed md:inset-y-0 md:left-0 md:w-60 md:border-b-0 md:border-r">
       <div className="flex items-center justify-between gap-4 px-4 py-4 md:flex-col md:items-stretch md:px-5 md:py-6">
         <div>
-          <Link href="/staff" className="text-lg font-bold text-accent">
+          <Link href="/schedule" className="text-lg font-bold text-accent">
             ShiftBrain
           </Link>
           <p className="truncate text-sm text-ink-muted">{business.name}</p>
