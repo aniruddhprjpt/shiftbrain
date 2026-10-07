@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+backend/db.sqlite3
+backend/staticfiles/
+node_modules/
+.next/
+frontend/next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+ml/models/*.joblib
