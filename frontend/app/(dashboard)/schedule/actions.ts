@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   ApiError,
+  applyTemplatePreset,
   assignCallout,
   copyTemplateDay,
   createShift,
@@ -50,7 +51,7 @@ export async function generateAction(week: string, _: ActionState): Promise<Acti
 export async function publishAction(scheduleId: number, week: string) {
   const res = await publishSchedule(scheduleId);
   refresh();
-  redirect(`/schedule?week=${week}&sent=${res.notified}`);
+  redirect(`/schedule?week=${week}&sent=${res.notified}&missed=${res.unreachable.length}`);
 }
 
 export async function saveShiftAction(shiftId: number | null, input: ShiftInput): Promise<ActionState> {
@@ -105,6 +106,11 @@ export async function createTemplateAction(weekday: number, _: ActionState, form
   }
   refresh();
   return { ok: true };
+}
+
+export async function applyPresetAction() {
+  await applyTemplatePreset();
+  refresh();
 }
 
 export async function deleteTemplateAction(id: number) {

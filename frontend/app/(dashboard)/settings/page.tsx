@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SettingsForm } from "@/components/layout/SettingsForm";
 import { TextSimulator } from "@/components/layout/TextSimulator";
 import { listMessages, type SentMessage } from "@/lib/api";
@@ -32,6 +33,17 @@ export default async function SettingsPage() {
       <section className="space-y-4">
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <SettingsForm me={me} />
+        <Link href="/settings/billing" className="card flex items-center justify-between px-6 py-4 transition-colors hover:bg-canvas">
+          <span>
+            <span className="block font-medium">Plan & billing</span>
+            <span className="text-sm text-ink-muted">
+              {me.business.access.is_trial ? "Free trial" : (me.business.access.plan_name ?? "No active plan")}
+            </span>
+          </span>
+          <span className="text-ink-faint" aria-hidden>
+            →
+          </span>
+        </Link>
       </section>
 
       {process.env.NODE_ENV !== "production" && <TextSimulator />}

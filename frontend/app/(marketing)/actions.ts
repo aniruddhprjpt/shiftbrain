@@ -39,5 +39,5 @@ export async function signupAction(_: AuthFormState, form: FormData): Promise<Au
     if (e instanceof ApiError && e.status === 400) return { fieldErrors: e.fieldErrors };
     return { error: e instanceof ApiError ? e.message : "Something went wrong. Please try again." };
   }
-  redirect("/staff?welcome=1");
+  redirect("/schedule"); // the Getting started checklist takes it from here
 }

@@ -19,7 +19,40 @@ export interface Business {
   shift_reminders: boolean;
   subscription_tier: SubscriptionTier;
   trial_ends_at: string | null;
+  access: Access;
   created_at: string;
+}
+
+export type Feature = "sms" | "prediction" | "sick_cover" | "pdf";
+
+/** What the business can use right now (trial = full Pro). */
+export interface Access {
+  plan: "starter" | "pro" | null; // null = trial over, no subscription
+  plan_name: string | null;
+  is_trial: boolean;
+  days_left_in_trial: number | null;
+  active: boolean;
+  staff_limit: number;
+  features: Feature[];
+}
+
+export interface Billing extends Access {
+  subscription_tier: SubscriptionTier;
+  subscription_status: string;
+  trial_ends_at: string | null;
+  current_period_end: string | null;
+  has_subscription: boolean;
+  active_staff: number;
+  stripe_configured: boolean;
+  plans: { key: "starter" | "pro"; name: string; price_gbp: number; staff_limit: number }[];
+}
+
+export interface Onboarding {
+  staff: number;
+  shifts_set_up: boolean;
+  availability_replies: number;
+  generated: boolean;
+  published: boolean;
 }
 
 export interface User {
@@ -260,6 +293,7 @@ export interface SentMessage {
 
 export interface DemandStatus {
   has_data: boolean;
+  locked: boolean;
   days_of_data: number;
   first_date: string | null;
   last_date: string | null;
@@ -293,6 +327,7 @@ export interface StaffingTip {
 export interface DemandWeek {
   week_start: string;
   enabled: boolean;
+  locked: boolean;
   method: "model" | "average" | null;
   hours: { date: string; hour: number; demand: number; level: number }[];
   recommendations: StaffingTip[];
@@ -391,7 +426,18 @@ export const getMe = () => request<User>("/api/auth/me/");
 export const updateMe = (input: Partial<Pick<User, "phone">>) =>
   request<User>("/api/auth/me/", { method: "PATCH", body: input });
 
-export const updateBusiness = (input: Partial<Pick<Business, "name" | "type" | "timezone" | "shift_reminders">>) =>
+export const getOnboarding = () => request<Onboarding>("/api/auth/onboarding/");
+
+// ---------- Billing ----------
+
+export const getBilling = () => request<Billing>("/api/billing/");
+
+export const startCheckout = (plan: "starter" | "pro") =>
+  request<{ url: string }>("/api/billing/checkout/", { method: "POST", body: { plan } });
+
+export const openBillingPortal = () => request<{ url: string }>("/api/billing/portal/", { method: "POST" });
+
+export const updateBusiness =(input: Partial<Pick<Business, "name" | "type" | "timezone" | "shift_reminders">>) =>
   request<Business>("/api/auth/business/", { method: "PATCH", body: input });
 
 // ---------- Staff ----------
@@ -441,7 +487,9 @@ export const createTemplate = (input: ShiftTemplateInput) =>
 
 export const deleteTemplate = (id: number) => request<void>(`/api/scheduling/templates/${id}/`, { method: "DELETE" });
 
-export const copyTemplateDay = (fromWeekday: number, toWeekdays: number[]) =>
+export const applyTemplatePreset = () => request<ShiftTemplate[]>("/api/scheduling/templates/preset/", { method: "POST" });
+
+export const copyTemplateDay =(fromWeekday: number, toWeekdays: number[]) =>
   request<ShiftTemplate[]>("/api/scheduling/templates/copy-day/", {
     method: "POST",
     body: { from_weekday: fromWeekday, to_weekdays: toWeekdays },
@@ -454,7 +502,7 @@ export const generateSchedule = (weekStart: string) =>
   request<Schedule>("/api/scheduling/schedules/generate/", { method: "POST", body: { week_start: weekStart } });
 
 export const publishSchedule = (id: number) =>
-  request<Schedule & { notified: number }>(`/api/scheduling/schedules/${id}/publish/`, { method: "POST" });
+  request<Schedule & { notified: number; unreachable: string[] }>(`/api/scheduling/schedules/${id}/publish/`, { method: "POST" });
 
 export const getShiftCandidates = (
   scheduleId: number,

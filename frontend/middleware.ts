@@ -20,7 +20,9 @@ export async function middleware(req: NextRequest) {
       body: JSON.stringify({ refresh }),
       cache: "no-store",
     });
-    if (!res.ok) return toLogin(req);
+    // Only a rejected token means "log in again"; a server hiccup (e.g. mid-deploy) shouldn't log people out.
+    if (res.status === 400 || res.status === 401) return toLogin(req);
+    if (!res.ok) return NextResponse.next();
     tokens = await res.json();
   } catch {
     // API unreachable: let the page render and show its own error rather than logging the user out.
@@ -45,4 +47,4 @@ function toLogin(req: NextRequest) {
 }
 
 // Owner dashboard routes. Add new dashboard sections here.
-export const config = { matcher: ["/schedule/:path*", "/availability/:path*", "/staff/:path*", "/settings/:path*", "/demand/:path*"] };
+export const config = { matcher: ["/schedule/:path*", "/availability/:path*", "/staff/:path*", "/settings/:path*", "/demand/:path*", "/print/:path*"] };

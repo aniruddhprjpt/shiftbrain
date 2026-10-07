@@ -7,17 +7,27 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { HeatLegend } from "@/components/demand/DemandHeatmap";
 import { StaffingTips } from "@/components/demand/StaffingTips";
 import { SickCoverPanel } from "@/components/calendar/SickCoverPanel";
-import { getAvailabilityOverview, getDemandWeek, getScheduleWeek, listCallouts, type Schedule } from "@/lib/api";
+import { GettingStarted } from "@/components/layout/GettingStarted";
+import { buttonClass } from "@/components/ui/Button";
+import { getAvailabilityOverview, getDemandWeek, getOnboarding, getScheduleWeek, listCallouts, type Schedule } from "@/lib/api";
+import { requireUser } from "@/lib/session";
 import { staffColor } from "@/lib/colors";
 import { addDays, formatDayMonth, formatDayShort, gbp } from "@/lib/format";
 import { publishAction } from "./actions";
 
 export const metadata = { title: "Rota" };
 
-export default async function SchedulePage({ searchParams }: { searchParams: { week?: string; sent?: string } }) {
+export default async function SchedulePage({ searchParams }: { searchParams: { week?: string; sent?: string; missed?: string } }) {
   const data = await getScheduleWeek(searchParams.week);
   const week = data.week_start;
-  const [overview, demand, allCallouts] = await Promise.all([getAvailabilityOverview(week), getDemandWeek(week), listCallouts()]);
+  const [overview, demand, allCallouts, onboarding, me] = await Promise.all([
+    getAvailabilityOverview(week),
+    getDemandWeek(week),
+    listCallouts(),
+    getOnboarding(),
+    requireUser(),
+  ]);
+  const canPrint = me.business.access.features.includes("pdf");
   // Live sick calls show on every week (they're urgent); recently covered ones only on their own week.
   const callouts = allCallouts.filter((c) => c.status !== "covered" || c.shift.week_start === week);
   const levels = demand.enabled ? Object.fromEntries(demand.hours.map((h) => [`${h.date}|${h.hour}`, h.level])) : undefined;
@@ -45,6 +55,15 @@ export default async function SchedulePage({ searchParams }: { searchParams: { w
         </div>
         {schedule && (
           <div className="flex items-start gap-2">
+            {canPrint ? (
+              <a href={`/print/rota?week=${week}&auto=1`} target="_blank" rel="noopener" className={buttonClass("ghost")}>
+                Print / PDF
+              </a>
+            ) : (
+              <Link href="/settings/billing" className={buttonClass("ghost")} title="Printing and PDF rotas are part of Pro">
+                Print / PDF <span className="rounded bg-accent-soft px-1.5 text-xs text-accent">Pro</span>
+              </Link>
+            )}
             {schedule.status === "draft" && <GenerateButton week={week} regenerate />}
             {schedule.status === "draft" && (
               <form action={publishAction.bind(null, schedule.id, week)}>
@@ -64,6 +83,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: { w
         )}
       </header>
 
+      <GettingStarted progress={onboarding} week={week} />
+
       <SickCoverPanel callouts={callouts} />
 
       {searchParams.sent !== undefined && schedule?.status === "published" && (
@@ -72,12 +93,24 @@ export default async function SchedulePage({ searchParams }: { searchParams: { w
           <p className="mt-0.5 text-sm text-ink-muted">
             {Number(searchParams.sent) > 0
               ? `${searchParams.sent} ${searchParams.sent === "1" ? "person has" : "people have"} been sent their shifts. `
-              : "Nobody new needed a message. "}
+              : Number(searchParams.missed) > 0
+                ? ""
+                : "Nobody new needed a message. "}
             Changes you make now are sent automatically to whoever they affect.{" "}
             <Link href="/settings#messages" className="text-accent hover:underline">
               See messages
             </Link>
           </p>
+          {Number(searchParams.missed) > 0 && (
+            <p className="mt-2 text-sm text-[#B45309]">
+              {searchParams.missed} {searchParams.missed === "1" ? "person wasn't" : "people weren't"} sent their shifts because we have no way to reach them
+              {me.business.access.features.includes("sms") ? "" : " — your plan sends rotas by email, and they have no email address"}.{" "}
+              <Link href="/staff" className="underline">
+                Add their details or copy their personal links
+              </Link>
+              .
+            </p>
+          )}
         </div>
       )}
 
@@ -130,6 +163,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: { w
                     See the forecast →
                   </Link>
                 </div>
+              ) : demand.locked ? (
+                <p className="mt-2 text-sm text-ink-muted">
+                  Predict busy times from your sales.{" "}
+                  <Link href="/settings/billing" className="text-accent hover:underline">
+                    Part of Pro
+                  </Link>
+                </p>
               ) : (
                 <p className="mt-2 text-sm text-ink-muted">
                   <Link href="/demand" className="text-accent hover:underline">

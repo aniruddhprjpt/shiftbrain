@@ -3,6 +3,8 @@ import { DemandHeatmap, HeatLegend } from "@/components/demand/DemandHeatmap";
 import { StaffingTips } from "@/components/demand/StaffingTips";
 import { UploadForm } from "@/components/demand/UploadForm";
 import { ConfirmButton } from "@/components/staff/ConfirmButton";
+import { ButtonLink } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { getDemandStatus, getDemandWeek, type DemandStatus } from "@/lib/api";
 import { addDays, formatDayMonth } from "@/lib/format";
 import { deleteDemandAction } from "./actions";
@@ -11,6 +13,17 @@ export const metadata = { title: "Busy times" };
 
 export default async function DemandPage({ searchParams }: { searchParams: { week?: string } }) {
   const [status, week] = await Promise.all([getDemandStatus(), getDemandWeek(searchParams.week)]);
+  if (status.locked) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <EmptyState
+          title="See your busy times coming"
+          body="Upload past sales and ShiftBrain predicts when you'll be busy, tints your rota, and tells you where it's thin. Part of the Pro plan."
+          action={<ButtonLink href="/settings/billing">See plans</ButtonLink>}
+        />
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <header>
