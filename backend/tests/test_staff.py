@@ -33,6 +33,11 @@ class StaffCrudTests(BaseAPITest):
         self.assertEqual(staff.business, self.owner.business)
         self.assertTrue(res.data["magic_link"].endswith(f"/s/{staff.magic_token}"))
 
+    def test_form_encoded_create_is_active(self):
+        res = self.client.post("/api/staff/", {"name": "Form Person", "phone": "07700 900555"})  # multipart, no is_active
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertTrue(res.data["is_active"])
+
     def test_invalid_phone_rejected(self):
         res = self.create(phone="12345")
         self.assertEqual(res.status_code, 400)

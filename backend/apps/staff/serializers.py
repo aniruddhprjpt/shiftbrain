@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from apps.billing.plans import PRO, access
 from apps.phone import normalise_uk_mobile
 
 from .models import StaffMember
@@ -74,6 +75,22 @@ class StaffMemberSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"phone": "A mobile number is needed to send texts."})
         if channel == StaffMember.Channel.EMAIL and not current("email"):
             raise serializers.ValidationError({"email": "An email address is needed to send emails."})
+
+        business = self.context["business"]
+        if self.instance is None:
+            # New people are always active. (Form-encoded requests read a missing boolean as False,
+            # which would otherwise create silently inactive staff.)
+            attrs["is_active"] = True
+        joining = self.instance is None
+        returning = self.instance is not None and attrs.get("is_active") is True and not self.instance.is_active
+        if joining or returning:
+            limit = access(business).staff_limit
+            if business.staff_members.filter(is_active=True).count() >= limit:
+                raise serializers.ValidationError(
+                    f"Your plan covers up to {limit} people. Upgrade to Pro for up to {PRO.staff_limit}, or remove someone who's left."
+                    if limit < PRO.staff_limit
+                    else f"ShiftBrain supports up to {limit} active staff per business."
+                )
 
         if phone and "phone" in attrs:
             clash = StaffMember.objects.filter(business=self.context["business"], phone=phone)
