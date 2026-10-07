@@ -1,0 +1,179 @@
+// Typed client for the Django API. Server-side only: tokens live in httpOnly cookies
+// and the browser never talks to Django directly.
+import { cookies, headers } from "next/headers";
+import { ACCESS_COOKIE } from "./cookies";
+
+const API_URL = (process.env.API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+
+// ---------- Types ----------
+
+export type BusinessType = "cafe" | "restaurant" | "retail" | "salon" | "other";
+export type SubscriptionTier = "trial" | "starter" | "pro";
+export type Channel = "sms" | "whatsapp" | "email";
+
+export interface Business {
+  id: number;
+  name: string;
+  type: BusinessType;
+  timezone: string;
+  subscription_tier: SubscriptionTier;
+  trial_ends_at: string | null;
+  created_at: string;
+}
+
+export interface User {
+  id: number;
+  email: string;
+  phone: string;
+  role: "owner" | "manager";
+  business: Business | null;
+}
+
+export interface AuthTokens {
+  access: string;
+  refresh: string;
+}
+
+export interface StaffMember {
+  id: number;
+  name: string;
+  phone: string;
+  email: string;
+  role_tags: string[];
+  hourly_rate: string; // decimal string, GBP
+  max_hours_week: number;
+  seniority_level: number;
+  preferred_channel: Channel;
+  is_active: boolean;
+  magic_link: string;
+  created_at: string;
+}
+
+export type StaffInput = Pick<
+  StaffMember,
+  "name" | "phone" | "email" | "role_tags" | "hourly_rate" | "max_hours_week" | "seniority_level" | "preferred_channel"
+>;
+
+export interface PortalStaff {
+  name: string;
+  role_tags: string[];
+  business_name: string;
+}
+
+export interface RegisterInput {
+  email: string;
+  password: string;
+  business_name: string;
+  business_type: BusinessType;
+  phone?: string;
+}
+
+// ---------- Errors ----------
+
+type ErrorBody = Record<string, unknown> | null;
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public body: ErrorBody,
+  ) {
+    super(ApiError.describe(status, body));
+  }
+
+  /** First message per field, for showing under form inputs. */
+  get fieldErrors(): Record<string, string> {
+    const out: Record<string, string> = {};
+    if (!this.body) return out;
+    for (const [key, value] of Object.entries(this.body)) {
+      const first = Array.isArray(value) ? value[0] : value;
+      if (typeof first === "string") out[key] = first;
+    }
+    return out;
+  }
+
+  private static describe(status: number, body: ErrorBody): string {
+    const detail = body?.detail ?? (Array.isArray(body?.non_field_errors) ? body.non_field_errors[0] : undefined);
+    if (typeof detail === "string") return detail;
+    if (status === 429) return "Too many attempts. Please wait a minute and try again.";
+    if (status >= 500) return "Something went wrong on our side. Please try again.";
+    return `Request failed (${status}).`;
+  }
+}
+
+// ---------- Core request ----------
+
+interface RequestOptions {
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  body?: unknown;
+  auth?: boolean;
+  token?: string;
+}
+
+async function request<T>(path: string, { method = "GET", body, auth = true, token }: RequestOptions = {}): Promise<T> {
+  const h: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) h["Content-Type"] = "application/json";
+  const access = token ?? (auth ? cookies().get(ACCESS_COOKIE)?.value : undefined);
+  if (access) h.Authorization = `Bearer ${access}`;
+  // Forward the real client IP so Django's rate limits apply per visitor, not per Next.js server.
+  const clientIp = headers().get("x-forwarded-for")?.split(",")[0]?.trim() || headers().get("x-real-ip");
+  if (clientIp) h["X-Forwarded-For"] = clientIp;
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method,
+      headers: h,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(503, { detail: "Can't reach ShiftBrain right now. Please try again in a moment." });
+  }
+
+  if (res.status === 204) return undefined as T;
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, data && typeof data === "object" ? (data as ErrorBody) : null);
+  return data as T;
+}
+
+// ---------- Auth ----------
+
+export const register = (input: RegisterInput) =>
+  request<AuthTokens & { user: User }>("/api/auth/register/", { method: "POST", body: input, auth: false });
+
+export const login = (email: string, password: string) =>
+  request<AuthTokens>("/api/auth/login/", { method: "POST", body: { email, password }, auth: false });
+
+export const logout = (refresh: string) =>
+  request<void>("/api/auth/logout/", { method: "POST", body: { refresh }, auth: false });
+
+export const getMe = () => request<User>("/api/auth/me/");
+
+export const updateMe = (input: Partial<Pick<User, "phone">>) =>
+  request<User>("/api/auth/me/", { method: "PATCH", body: input });
+
+export const updateBusiness = (input: Partial<Pick<Business, "name" | "type" | "timezone">>) =>
+  request<Business>("/api/auth/business/", { method: "PATCH", body: input });
+
+// ---------- Staff ----------
+
+export const listStaff = ({ includeInactive = false } = {}) =>
+  request<StaffMember[]>(`/api/staff/${includeInactive ? "?include_inactive=1" : ""}`);
+
+export const getStaff = (id: number) => request<StaffMember>(`/api/staff/${id}/`);
+
+export const createStaff = (input: StaffInput) =>
+  request<StaffMember>("/api/staff/", { method: "POST", body: input });
+
+export const updateStaff = (id: number, input: Partial<StaffInput & { is_active: boolean }>) =>
+  request<StaffMember>(`/api/staff/${id}/`, { method: "PATCH", body: input });
+
+export const deactivateStaff = (id: number) => request<void>(`/api/staff/${id}/`, { method: "DELETE" });
+
+export const regenerateStaffLink = (id: number) =>
+  request<StaffMember>(`/api/staff/${id}/regenerate-link/`, { method: "POST" });
+
+// ---------- Staff portal (magic link, no auth) ----------
+
+export const getPortal = (token: string) =>
+  request<PortalStaff>(`/api/portal/${encodeURIComponent(token)}/`, { auth: false });
