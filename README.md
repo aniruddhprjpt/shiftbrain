@@ -43,6 +43,13 @@ cd frontend && npm run typecheck
 - Set `PUBLIC_API_URL` so Twilio can post delivery receipts to `/api/notifications/twilio/status/` (signature-checked).
 - Running without Docker/Redis? Set `CELERY_TASK_ALWAYS_EAGER=1` so tasks run inline.
 
+## Demand prediction
+
+- Owners upload a till/POS CSV on **Busy times** — hourly totals (`date,hour,sales`) or one row per sale (`timestamp,amount`). Dates are day-first (UK).
+- Under 4 weeks of data, forecasts are weekday×hour averages. From 4 weeks, a `GradientBoostingRegressor` is trained and kept only if it beats the averages on the most recent week.
+- Models live in the database (`demand_models`), not on disk. Retrained after each upload and every Monday 03:00 (`beat`).
+- Forecasts tint the rota grid, drive "busy/quiet" staffing suggestions, and make the generator fill busy shifts first when short-staffed. With no data, all of this is simply off.
+
 ## Deploy (Render / Railway)
 
 - API: root `Dockerfile`, release command `python manage.py migrate`, health check `/api/health/`.

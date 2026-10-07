@@ -3,6 +3,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
+from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -44,6 +45,7 @@ INSTALLED_APPS = [
     "apps.availability",
     "apps.scheduling",
     "apps.notifications",
+    "apps.prediction",
 ]
 
 MIDDLEWARE = [
@@ -136,6 +138,10 @@ CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER")
 CELERY_BEAT_SCHEDULE = {
     # Hourly; each business gets its reminders at REMINDER_HOUR in its own timezone.
     "shift-reminders": {"task": "apps.scheduling.tasks.send_shift_reminders", "schedule": 60 * 60},
+    "retrain-demand-models": {
+        "task": "apps.prediction.tasks.retrain_all_demand_models",
+        "schedule": crontab(hour=3, minute=0, day_of_week="mon"),
+    },
 }
 
 # ---------- Messaging ----------

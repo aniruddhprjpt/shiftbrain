@@ -1,7 +1,7 @@
 """Rota generator. Pure Python, no database — services.py feeds it and saves the result.
 
 Scored greedy assignment with a one-level repair (backtracking) step:
-  1. Fill the hardest slots first (fewest people who could ever do them).
+  1. Fill busy slots first (predicted demand), then the hardest (fewest people who could ever do them).
   2. For each slot, pick the feasible person with the best score:
        score = skill_match×3 + preference×2 + fairness_need×2 + seniority×1
   3. If nobody is free, try to free someone up by moving one of their other shifts to a third person.
@@ -34,6 +34,7 @@ class Slot:
     start: datetime
     end: datetime
     role: str = ""  # "" = anyone
+    demand: float = 0.5  # predicted busyness 0–1 (0.5 = unknown)
 
     @property
     def hours(self) -> float:
@@ -105,6 +106,16 @@ def score(c: Candidate, slot: Slot, load: float, max_load: float) -> float:
     )
 
 
+def busyness_bands(slots: list[Slot]) -> dict[int, int]:
+    """Quiet (0) / normal (1) / busy (2), relative to this week's other slots — so it works the
+    same for a quiet village cafe and a busy city bar. No forecast → everything is "normal"."""
+    levels = sorted({s.demand for s in slots})
+    if len(levels) < 2:
+        return {s.key: 1 for s in slots}
+    position = {v: i / (len(levels) - 1) for i, v in enumerate(levels)}
+    return {s.key: 2 if position[s.demand] >= 2 / 3 else 1 if position[s.demand] >= 1 / 3 else 0 for s in slots}
+
+
 def generate(
     slots: list[Slot], candidates: list[Candidate], fixed: dict[int, list[tuple[datetime, datetime]]] | None = None
 ) -> dict[int, tuple[int | None, float | None]]:
@@ -161,9 +172,11 @@ def generate(
                 assign(c, other)
         return None
 
-    # Hardest slots first: those the fewest people could ever cover.
+    # Busy shifts first, so if there aren't enough people it's the quiet shifts left empty.
+    # Within the same busyness band, hardest first: those the fewest people could ever cover.
     reach = {s.key: sum(1 for c in candidates if not problems(c, s, [], 0)) for s in slots}
-    for slot in sorted(slots, key=lambda s: (reach[s.key], s.start, s.key)):
+    band = busyness_bands(slots)
+    for slot in sorted(slots, key=lambda s: (-band[s.key], reach[s.key], s.start, s.key)):
         chosen = best(slot) or repair(slot)
         if chosen:
             assign(chosen, slot)

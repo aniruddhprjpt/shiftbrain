@@ -71,7 +71,13 @@ def generate_schedule(business, week_start: date) -> Schedule:
         else:
             needed.append(spec)
 
-    slots = [engine.Slot(i, *engine.bounds(d, s, e), role) for i, (d, s, e, role) in enumerate(needed)]
+    from apps.prediction.services import forecast_week, slot_demand_level  # optional: works with no sales data
+
+    forecaster, preds = forecast_week(business, week_start)
+    slots = [
+        engine.Slot(i, *engine.bounds(d, s, e), role, demand=slot_demand_level(forecaster, preds, d, s, e))
+        for i, (d, s, e, role) in enumerate(needed)
+    ]
     staff = list(StaffMember.objects.filter(business=business, is_active=True))
     fixed = defaultdict(list)
     for sh in fixed_shifts:
