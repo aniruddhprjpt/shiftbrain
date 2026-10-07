@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.urls import include, path
 
 from apps.availability.views import PortalAvailabilityView, PortalTimeOffDetailView, PortalTimeOffView
+from apps.callout.views import PortalCalloutView, PortalCoverAnswerView, PortalCoverRequestsView
 from apps.scheduling.views import PortalShiftsView
 from apps.staff.views import StaffPortalView
 
@@ -13,6 +14,9 @@ portal_urls = [
     path("time-off/", PortalTimeOffView.as_view(), name="portal-time-off"),
     path("time-off/<int:pk>/", PortalTimeOffDetailView.as_view(), name="portal-time-off-detail"),
     path("shifts/", PortalShiftsView.as_view(), name="portal-shifts"),
+    path("callouts/", PortalCalloutView.as_view(), name="portal-callouts"),
+    path("cover-requests/", PortalCoverRequestsView.as_view(), name="portal-cover-requests"),
+    path("cover-requests/<int:pk>/", PortalCoverAnswerView.as_view(), name="portal-cover-answer"),
 ]
 
 urlpatterns = [
@@ -24,5 +28,6 @@ urlpatterns = [
     path("api/scheduling/", include("apps.scheduling.urls")),
     path("api/notifications/", include("apps.notifications.urls")),
     path("api/predict/", include("apps.prediction.urls")),
+    path("api/callouts/", include("apps.callout.urls")),
     path("api/portal/<str:token>/", include(portal_urls)),
 ]

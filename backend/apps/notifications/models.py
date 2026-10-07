@@ -13,6 +13,10 @@ class Notification(models.Model):
         SCHEDULE_PUBLISHED = "schedule_published", "Rota published"
         SCHEDULE_UPDATED = "schedule_updated", "Rota changed"
         REMINDER = "reminder", "Shift reminder"
+        COVER_REQUEST = "cover_request", "Cover request"
+        COVER_UPDATE = "cover_update", "Cover update"
+        OWNER_ALERT = "owner_alert", "Owner alert"
+        REPLY = "reply", "Reply to a text"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"

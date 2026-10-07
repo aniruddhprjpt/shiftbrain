@@ -43,6 +43,13 @@ cd frontend && npm run typecheck
 - Set `PUBLIC_API_URL` so Twilio can post delivery receipts to `/api/notifications/twilio/status/` (signature-checked).
 - Running without Docker/Redis? Set `CELERY_TASK_ALWAYS_EAGER=1` so tasks run inline.
 
+## Sick cover
+
+- Staff tap "Can't make it?" on their page, or text **SICK** (for a shift in the next 48h).
+- The agent asks the best legal replacements in waves of 3 (everyone if the shift starts within 3h); first **YES** — by text or button — gets the shift. After 30 min without cover the owner is texted numbered options and can reply **1/2/3**.
+- Point your Twilio number's *Messaging webhook* at `PUBLIC_API_URL/api/notifications/twilio/inbound/` (signature-checked). The `beat` service runs the agent every minute.
+- Developing without Twilio? Settings → **Simulate an incoming text** (dev only).
+
 ## Demand prediction
 
 - Owners upload a till/POS CSV on **Busy times** — hourly totals (`date,hour,sales`) or one row per sale (`timestamp,amount`). Dates are day-first (UK).

@@ -1,6 +1,7 @@
 from datetime import date, time, timedelta
 
 from django.db import transaction
+from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -136,6 +137,9 @@ class ShiftViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, mixins.Dest
         s.is_valid(raise_exception=True)
         shift = s.save()
         queue_rota_updates(shift.schedule, [before, shift.staff_id])
+        from apps.callout.services import resolve_if_filled
+
+        resolve_if_filled(shift)  # owner covered a sick call by hand
         return Response(schedule_payload(shift.schedule))
 
     @transaction.atomic
@@ -151,16 +155,21 @@ class PortalShiftsView(PortalView):
     """A staff member's upcoming shifts from published rotas."""
 
     def get(self, request, token):
+        from apps.callout.services import shift_start
+
+        now = timezone.now()
         shifts = Shift.objects.filter(
             staff=self.staff, schedule__status=Schedule.Status.PUBLISHED, date__gte=self.staff.business.today()
-        )[:30]
+        ).select_related("schedule__business")[:30]
         return Response(
             [
                 {
+                    "id": sh.id,
                     "date": sh.date,
                     "start_time": sh.start_time.strftime("%H:%M"),
                     "end_time": sh.end_time.strftime("%H:%M"),
                     "role": sh.role_required,
+                    "can_call_out": shift_start(sh) > now,
                 }
                 for sh in shifts
             ]

@@ -40,11 +40,23 @@ def notify(staff: StaffMember, type: str, body: str, dedupe_key: str, channel: s
     if route is None:
         logger.warning("No way to contact staff %s (%s) for %s", staff.id, staff.name, type)
         return None
-    channel, to = route
+    return _queue(staff.business_id, staff, *route, type, body, dedupe_key)
+
+
+def notify_owner(business, type: str, body: str, dedupe_key: str) -> Notification | None:
+    """Text the owner if we have their mobile, otherwise email them."""
+    owner = business.owner
+    if owner is None:
+        return None
+    route = (Notification.Channel.SMS, owner.phone) if owner.phone else (Notification.Channel.EMAIL, owner.email)
+    return _queue(business.id, None, *route, type, body, dedupe_key)
+
+
+def _queue(business_id, staff, channel, to, type, body, dedupe_key) -> Notification | None:
     n, created = Notification.objects.get_or_create(
         dedupe_key=dedupe_key,
         defaults={
-            "business_id": staff.business_id,
+            "business_id": business_id,
             "staff": staff,
             "channel": channel,
             "type": type,

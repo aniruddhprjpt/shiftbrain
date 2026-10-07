@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "apps.scheduling",
     "apps.notifications",
     "apps.prediction",
+    "apps.callout",
 ]
 
 MIDDLEWARE = [
@@ -138,6 +139,7 @@ CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER")
 CELERY_BEAT_SCHEDULE = {
     # Hourly; each business gets its reminders at REMINDER_HOUR in its own timezone.
     "shift-reminders": {"task": "apps.scheduling.tasks.send_shift_reminders", "schedule": 60 * 60},
+    "sick-cover": {"task": "apps.callout.tasks.sweep_callouts", "schedule": 60},
     "retrain-demand-models": {
         "task": "apps.prediction.tasks.retrain_all_demand_models",
         "schedule": crontab(hour=3, minute=0, day_of_week="mon"),

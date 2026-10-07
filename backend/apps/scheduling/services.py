@@ -103,7 +103,7 @@ def generate_schedule(business, week_start: date) -> Schedule:
     return schedule
 
 
-def _bookings(shifts: list[Shift]):
+def bookings(shifts: list[Shift]):
     booked, hours = defaultdict(list), defaultdict(float)
     for sh in shifts:
         if sh.staff_id:
@@ -122,7 +122,7 @@ def schedule_payload(schedule: Schedule) -> dict:
     shifts = list(schedule.shifts.select_related("staff"))
     staff = {sh.staff_id: sh.staff for sh in shifts if sh.staff_id}
     candidates = {c.id: c for c in build_candidates(list(staff.values()), schedule.week_start_date)}
-    booked, hours = _bookings(shifts)
+    booked, hours = bookings(shifts)
 
     rows = []
     for sh in shifts:
@@ -187,7 +187,7 @@ def rank_candidates(schedule: Schedule, day: date, start: time, end: time, role:
     staff = list(StaffMember.objects.filter(business=schedule.business_id, is_active=True))
     candidates = build_candidates(staff, schedule.week_start_date)
     others = list(schedule.shifts.exclude(id=exclude_shift_id).filter(staff__isnull=False))
-    booked, hours = _bookings(others)
+    booked, hours = bookings(others)
     slot = engine.Slot(0, *engine.bounds(day, start, end), role)
     loads = {c.id: engine.load_after(c, slot, hours[c.id]) for c in candidates}
     max_load = max(loads.values(), default=0)

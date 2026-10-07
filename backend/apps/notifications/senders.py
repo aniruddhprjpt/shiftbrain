@@ -23,6 +23,9 @@ EMAIL_SUBJECTS = {
     Notification.Type.SCHEDULE_PUBLISHED: "Your shifts for next week",
     Notification.Type.SCHEDULE_UPDATED: "Your shifts have changed",
     Notification.Type.REMINDER: "Shift reminder for tomorrow",
+    Notification.Type.COVER_REQUEST: "Can you cover a shift?",
+    Notification.Type.COVER_UPDATE: "Shift cover update",
+    Notification.Type.OWNER_ALERT: "ShiftBrain: sick cover",
 }
 
 
