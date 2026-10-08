@@ -177,6 +177,8 @@ if SMS_BACKEND == "twilio" and not (
     )
 
 # ---------- Billing (Stripe) ----------
+# Off = "early access": every business gets everything free, trials never expire, checkout is closed.
+BILLING_ENABLED = env_bool("BILLING_ENABLED", False)
 # Without a secret key, checkout runs in stub mode when DEBUG is on (plan switches instantly), else 503.
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")

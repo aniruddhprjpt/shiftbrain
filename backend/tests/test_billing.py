@@ -19,7 +19,7 @@ from config.celery import app as celery_app
 
 from .helpers import BaseAPITest, make_owner
 
-STRIPE = dict(STRIPE_SECRET_KEY="sk_test_x", STRIPE_WEBHOOK_SECRET="whsec_test", STRIPE_PRICE_STARTER="price_starter", STRIPE_PRICE_PRO="price_pro")
+STRIPE = dict(BILLING_ENABLED=True, STRIPE_SECRET_KEY="sk_test_x", STRIPE_WEBHOOK_SECRET="whsec_test", STRIPE_PRICE_STARTER="price_starter", STRIPE_PRICE_PRO="price_pro")
 
 
 def setUpModule():
@@ -30,6 +30,7 @@ def tearDownModule():
     celery_app.conf.CELERY_TASK_ALWAYS_EAGER = False
 
 
+@override_settings(BILLING_ENABLED=True)
 class BillingTestBase(BaseAPITest):
     def setUp(self):
         super().setUp()
@@ -230,3 +231,26 @@ class OnboardingTests(BillingTestBase):
         self.assertEqual(len(res.data), 14)  # cafe: two shifts × 7 days
         self.assertTrue(self.client.get("/api/auth/onboarding/").data["shifts_set_up"])
         self.assertEqual(self.client.post("/api/scheduling/templates/preset/").status_code, 400)
+
+
+@override_settings(BILLING_ENABLED=False)
+class EarlyAccessTests(BaseAPITest):
+    def setUp(self):
+        super().setUp()
+        self.owner = make_owner()
+        self.business = self.owner.business
+        self.client.force_authenticate(self.owner)
+
+    def test_everything_free_and_nothing_expires(self):
+        self.business.trial_ends_at = timezone.now() - timedelta(days=30)
+        self.business.save()
+        a = access(self.business)
+        self.assertTrue(a.active and a.early_access)
+        self.assertEqual((a.plan.key, a.staff_limit, a.is_trial), ("pro", 50, False))
+        self.assertTrue(a.has("sms") and a.has("pdf"))
+
+    def test_checkout_closed(self):
+        res = self.client.post("/api/billing/checkout/", {"plan": "pro"})
+        self.assertEqual(res.status_code, 503)
+        self.assertIn("early access", res.data["detail"])
+        self.assertFalse(self.client.get("/api/billing/").data["billing_enabled"])

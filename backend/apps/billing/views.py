@@ -27,6 +27,7 @@ def billing_payload(business) -> dict:
         "has_subscription": bool(business.stripe_subscription_id),
         "active_staff": business.staff_members.filter(is_active=True).count(),
         "stripe_configured": configured(),
+        "billing_enabled": settings.BILLING_ENABLED,
         "plans": [{"key": p.key, "name": p.name, "price_gbp": p.price_gbp, "staff_limit": p.staff_limit} for p in PLANS.values()],
     }
 
@@ -45,6 +46,8 @@ class CheckoutView(APIView):
         plan = serializers.ChoiceField(choices=list(PLANS))
 
     def post(self, request):
+        if not settings.BILLING_ENABLED:
+            return Response({"detail": "Paid plans aren't available yet — ShiftBrain is free during early access."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         s = self.Input(data=request.data)
         s.is_valid(raise_exception=True)
         try:

@@ -8,6 +8,7 @@
 import math
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.utils import timezone
 
 SMS = "sms"
@@ -38,6 +39,7 @@ class Access:
     plan: Plan | None  # None = trial over and no subscription
     is_trial: bool
     days_left_in_trial: int | None
+    early_access: bool = False  # billing switched off: everything free, nothing expires
 
     @property
     def active(self) -> bool:
@@ -59,10 +61,13 @@ class Access:
             "active": self.active,
             "staff_limit": self.staff_limit,
             "features": sorted(self.plan.features) if self.plan else [],
+            "early_access": self.early_access,
         }
 
 
 def access(business) -> Access:
+    if not settings.BILLING_ENABLED:
+        return Access(PRO, is_trial=False, days_left_in_trial=None, early_access=True)
     if business.subscription_tier in PLANS and business.subscription_status in PAYING:
         return Access(PLANS[business.subscription_tier], is_trial=False, days_left_in_trial=None)
     if business.trial_ends_at and timezone.now() < business.trial_ends_at:
