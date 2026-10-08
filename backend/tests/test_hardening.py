@@ -88,3 +88,33 @@ class TextSafetyTests(BaseAPITest):
             self.send("x")
         self.staff.refresh_from_db()
         self.assertTrue(self.staff.sms_opt_out)
+
+
+class CronTickTests(BaseAPITest):
+    URL = "/api/cron/tick/"
+
+    def test_off_unless_configured(self):
+        self.assertEqual(self.client.post(self.URL).status_code, 404)
+
+    @override_settings(CRON_SECRET="s3cret-tick")
+    def test_needs_the_secret(self):
+        self.assertEqual(self.client.post(self.URL).status_code, 403)
+        self.assertEqual(self.client.post(self.URL, HTTP_AUTHORIZATION="Bearer wrong").status_code, 403)
+        self.assertEqual(self.client.get(self.URL, HTTP_AUTHORIZATION="Bearer s3cret-tick").status_code, 405)
+
+    @override_settings(CRON_SECRET="s3cret-tick")
+    def test_runs_jobs_and_retrains_stale_models(self):
+        from datetime import date
+
+        from apps.prediction.models import DemandData, DemandModel
+
+        business = make_owner().business
+        DemandData.objects.create(business=business, date=date(2026, 9, 1), hour=9, actual_demand=10)
+        with self.captureOnCommitCallbacks(execute=True):
+            res = self.client.post(self.URL, HTTP_AUTHORIZATION="Bearer s3cret-tick")
+        self.assertEqual(res.status_code, 200)
+        jobs = res.json()["jobs"]
+        self.assertEqual((jobs["sick_cover"], jobs["retrained"]), ("ok", 1))
+        self.assertTrue(DemandModel.objects.filter(business=business).exists())
+        # Fresh model → not retrained again on the next tick.
+        self.assertEqual(self.client.post(self.URL, HTTP_AUTHORIZATION="Bearer s3cret-tick").json()["jobs"]["retrained"], 0)

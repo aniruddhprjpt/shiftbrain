@@ -66,16 +66,14 @@ cd frontend && npm run typecheck
 
 ## Deploy
 
-### Render (recommended — `render.yaml` is included)
+### Current setup: Vercel (website) + Render free (API) + Neon (database) — £0/month
 
-1. Push this repo to GitHub, then in Render: **New → Blueprint** → pick the repo. It creates Postgres, Redis, the API, a Celery worker, Celery beat (exactly one) and the Next.js web service.
-2. Fill in the values marked `sync: false`: `FRONTEND_URL`, `PUBLIC_API_URL`, `API_URL` (on the web service — the API's https URL), Twilio, Stripe and SMTP settings.
-3. Point your domains at the two web services (e.g. `shiftbrain.co.uk` → web, `api.shiftbrain.co.uk` → API) and update `FRONTEND_URL` / `PUBLIC_API_URL` / `API_URL` to match.
-4. Twilio: set the number's *Messaging webhook* to `PUBLIC_API_URL/api/notifications/twilio/inbound/`.
-5. Stripe: add a webhook to `PUBLIC_API_URL/api/billing/webhook/` (`checkout.session.completed`, `customer.subscription.*`) and enable the Customer Portal.
-6. The Django admin lives at the random `DJANGO_ADMIN_URL` Render generates. Create a superuser from the API's shell: `python manage.py createsuperuser`.
+- **Website:** Vercel project `shiftbrain` (`frontend/`, London region). Env: `API_URL` = the Render API URL; optional `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_LEGAL_ENTITY`, `NEXT_PUBLIC_BILLING_ENABLED`.
+- **API:** Render free web service from `render.yaml` (one process, tasks run inline, migrations on start). Free instances sleep after 15 min idle — the cron below keeps it awake.
+- **Database:** Neon free Postgres; its connection string is `DATABASE_URL`.
+- **Scheduler:** cron-job.org → `POST {API}/api/cron/tick/` every minute with header `Authorization: Bearer <CRON_SECRET>`. Runs sick-cover follow-ups, evening reminders and weekly forecast retraining; every job is safe to run late or twice.
 
-Migrations run automatically before each deploy (`preDeployCommand`). Health check: `/api/health/` (fails if the database is unreachable).
+To move to always-on paid hosting later: add a Redis + Celery worker (`celery -A config worker -B`), set `CELERY_TASK_ALWAYS_EAGER=0`, and drop the external cron.
 
 ### Elsewhere (Railway, Fly, a VPS)
 

@@ -187,6 +187,10 @@ STRIPE_PRICE_PRO = os.environ.get("STRIPE_PRICE_PRO", "")  # price_... for £49/
 if STRIPE_SECRET_KEY and not (STRIPE_WEBHOOK_SECRET and STRIPE_PRICE_STARTER and STRIPE_PRICE_PRO):
     raise ImproperlyConfigured("STRIPE_SECRET_KEY needs STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_STARTER and STRIPE_PRICE_PRO too.")
 
+# For hosts without Celery beat: an external cron POSTs /api/cron/tick/ with this as a Bearer token.
+# Unset = the endpoint doesn't exist.
+CRON_SECRET = os.environ.get("CRON_SECRET", "")
+
 # Safety net against runaway SMS bills (a bug, a loop, abuse): texts per business per day.
 MAX_TEXTS_PER_BUSINESS_PER_DAY = int(os.environ.get("MAX_TEXTS_PER_BUSINESS_PER_DAY", "300"))
 
@@ -196,11 +200,12 @@ ADMIN_URL = os.environ.get("DJANGO_ADMIN_URL", "admin").strip("/") + "/"
 REMINDER_HOUR = int(os.environ.get("REMINDER_HOUR", "18"))  # evening-before shift reminders, business local time
 SCHEDULE_UPDATE_DELAY_SECONDS = 120  # wait so several quick rota edits go out as one text
 
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+# No mail server configured (dev, or a fresh deploy) → emails go to the log instead of failing.
 EMAIL_BACKEND = os.environ.get(
     "EMAIL_BACKEND",
-    "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend",
+    "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST and not DEBUG else "django.core.mail.backends.console.EmailBackend",
 )
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")

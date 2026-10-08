@@ -2,7 +2,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
-from config.views import health
+from config.views import cron_tick, health
 
 from apps.availability.views import PortalAvailabilityView, PortalTimeOffDetailView, PortalTimeOffView
 from apps.callout.views import PortalCalloutView, PortalCoverAnswerView, PortalCoverRequestsView
@@ -27,6 +27,7 @@ handler500 = "config.views.server_error"
 urlpatterns = [
     path(settings.ADMIN_URL, admin.site.urls),
     path("api/health/", health),
+    path("api/cron/tick/", cron_tick),
     path("api/auth/", include("apps.accounts.urls")),
     path("api/staff/", include("apps.staff.urls")),
     path("api/availability/", include("apps.availability.urls")),
