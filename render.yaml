@@ -16,14 +16,6 @@ envVarGroups:
         generateValue: true
       - key: DJANGO_ADMIN_URL
         generateValue: true # unguessable admin path; read it from the dashboard
-      - key: DATABASE_URL
-        sync: false # from Neon: postgresql://…neon.tech/…?sslmode=require
-      - key: CRON_SECRET
-        sync: false # a long random string; the same value goes into cron-job.org
-      - key: FRONTEND_URL
-        sync: false # the Vercel site: https://shiftbrain-pearl.vercel.app
-      - key: PUBLIC_API_URL
-        sync: false # this API's URL, e.g. https://shiftbrain-api.onrender.com
       # Browser → Vercel → Next.js server → Render edge → Django: two hops append to X-Forwarded-For.
       - key: DRF_NUM_PROXIES
         value: "2"
@@ -51,3 +43,12 @@ services:
     dockerCommand: sh -c "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile -"
     envVars:
       - fromGroup: shiftbrain-backend
+      # Render asks for these when you create the Blueprint (it only prompts for values on a service, not in a group).
+      - key: DATABASE_URL
+        sync: false # from Neon: postgresql://…neon.tech/…?sslmode=require
+      - key: CRON_SECRET
+        sync: false # a long random string; the same value goes into cron-job.org
+      - key: FRONTEND_URL
+        sync: false # the Vercel site: https://shiftbrain-pearl.vercel.app
+      - key: PUBLIC_API_URL
+        sync: false # this API's URL, e.g. https://shiftbrain-api.onrender.com
