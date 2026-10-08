@@ -1,5 +1,5 @@
 # Render Blueprint — https://render.com/docs/blueprint-spec
-# The BACKEND: Postgres, Redis, Django API, Celery worker, Celery beat. The website runs on Vercel.
+# The BACKEND: Postgres, Redis, Django API, and one Celery worker (which also runs the scheduler). The website runs on Vercel.
 # New → Blueprint → pick this repo. Then fill in the `sync: false` values in the dashboard.
 # Everything in Frankfurt (EU) — the privacy policy says so. Plans: smallest that don't sleep; check Render's current pricing.
 
@@ -27,14 +27,10 @@ envVarGroups:
       # Browser → Vercel → Next.js server → Render edge → Django: two hops append to X-Forwarded-For.
       - key: DRF_NUM_PROXIES
         value: "2"
+      # "console" = texts are written to the logs instead of sent (free, for getting started).
+      # When you have Twilio: change to "twilio" and add TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER.
       - key: SMS_BACKEND
-        value: twilio
-      - key: TWILIO_ACCOUNT_SID
-        sync: false
-      - key: TWILIO_AUTH_TOKEN
-        sync: false
-      - key: TWILIO_FROM_NUMBER
-        sync: false
+        value: console
       # Paid plans are off ("early access": everything free). To launch them later: set this to "1"
       # and add STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_STARTER, STRIPE_PRICE_PRO.
       - key: BILLING_ENABLED
@@ -80,24 +76,8 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     plan: starter
-    dockerCommand: celery -A config worker -l info --concurrency 2
-    envVars:
-      - fromGroup: shiftbrain-backend
-      - key: DATABASE_URL
-        fromDatabase: { name: shiftbrain-db, property: connectionString }
-      - key: REDIS_URL
-        fromService: { type: keyvalue, name: shiftbrain-redis, property: connectionString }
-
-  # Exactly one beat instance — two would send every reminder twice (dedupe would catch it, but still).
-  - type: worker
-    name: shiftbrain-beat
-    region: frankfurt
-    runtime: docker
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
-    plan: starter
-    numInstances: 1
-    dockerCommand: celery -A config beat -l info --schedule /tmp/celerybeat-schedule
+    numInstances: 1 # also runs the scheduler (-B): exactly one, or reminders/sick-cover checks run twice
+    dockerCommand: celery -A config worker -B -l info --concurrency 2 --schedule /tmp/celerybeat-schedule
     envVars:
       - fromGroup: shiftbrain-backend
       - key: DATABASE_URL
