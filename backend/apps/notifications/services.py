@@ -22,7 +22,7 @@ def pick_route(staff: StaffMember, texts_allowed: bool = True) -> tuple[str, str
     """(channel, address) honouring the person's preference, falling back to whatever we have.
     Without texts on the plan (Starter), it's email or nothing."""
     order = [staff.preferred_channel] + [c for c in (Notification.Channel.SMS, Notification.Channel.EMAIL) if c != staff.preferred_channel]
-    if not texts_allowed:
+    if not texts_allowed or staff.sms_opt_out:
         order = [Notification.Channel.EMAIL]
     for channel in order:
         address = staff.email if channel == Notification.Channel.EMAIL else staff.phone
@@ -36,7 +36,7 @@ def notify(staff: StaffMember, type: str, body: str, dedupe_key: str, channel: s
 
     The message is sent after the surrounding transaction commits, by a Celery task.
     """
-    texts_allowed = has(staff.business, SMS)
+    texts_allowed = has(staff.business, SMS) and not staff.sms_opt_out
     if channel is not None and channel != Notification.Channel.EMAIL and not texts_allowed:
         channel = None  # plan doesn't include texts — reroute to email
     if channel is None:

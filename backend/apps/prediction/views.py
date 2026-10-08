@@ -57,6 +57,7 @@ class DemandStatusView(APIView):
 class DemandUploadView(APIView):
     permission_classes = [HasBusiness]
     parser_classes = [MultiPartParser]
+    throttle_scope = "upload"
 
     def post(self, request):
         business = request.user.business

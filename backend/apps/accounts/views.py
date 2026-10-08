@@ -1,10 +1,12 @@
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .permissions import HasBusiness, IsOwnerOrReadOnly
+from .throttles import LoginEmailThrottle
 from .serializers import BusinessSerializer, RegisterSerializer, UserSerializer
 
 
@@ -27,6 +29,7 @@ class RegisterView(generics.GenericAPIView):
 
 class LoginView(TokenObtainPairView):
     throttle_scope = "auth"
+    throttle_classes = [UserRateThrottle, ScopedRateThrottle, LoginEmailThrottle]
 
 
 class MeView(generics.RetrieveUpdateAPIView):

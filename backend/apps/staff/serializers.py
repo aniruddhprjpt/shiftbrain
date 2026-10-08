@@ -25,10 +25,11 @@ class StaffMemberSerializer(serializers.ModelSerializer):
             "seniority_level",
             "preferred_channel",
             "is_active",
+            "sms_opt_out",
             "magic_link",
             "created_at",
         ]
-        read_only_fields = ["id", "created_at"]
+        read_only_fields = ["id", "sms_opt_out", "created_at"]
 
     def validate_name(self, value):
         value = " ".join(value.split())

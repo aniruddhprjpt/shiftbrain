@@ -26,6 +26,8 @@ if not SECRET_KEY:
     SECRET_KEY = "dev-only-insecure-key-never-use-in-production"
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,backend")
+if os.environ.get("RENDER_EXTERNAL_HOSTNAME"):  # set automatically on Render
+    ALLOWED_HOSTS.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 # Public URL of the Next.js app — used to build staff magic links.
@@ -114,9 +116,17 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    # Only views that set `throttle_scope` are throttled.
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"auth": "10/min", "portal": "60/min"},
+    # Everyone gets a generous overall ceiling ("user": per account, or per IP when anonymous);
+    # views with a `throttle_scope` get a tighter one on top.
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.UserRateThrottle", "rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {
+        "user": "600/min",
+        "auth": "10/min",  # login/register per IP
+        "login_email": "20/hour",  # per account being logged into — stops slow, distributed guessing
+        "portal": "60/min",  # magic-link pages per IP
+        "generate": "30/min",  # rota generation is the heaviest request
+        "upload": "20/hour",  # sales CSVs
+    },
     # The Next.js server sits in front of Django and forwards the client IP in
     # X-Forwarded-For. Bump this if another proxy (e.g. Render's LB) appends to it.
     "NUM_PROXIES": int(os.environ.get("DRF_NUM_PROXIES", "1")),
@@ -175,7 +185,13 @@ STRIPE_PRICE_PRO = os.environ.get("STRIPE_PRICE_PRO", "")  # price_... for £49/
 if STRIPE_SECRET_KEY and not (STRIPE_WEBHOOK_SECRET and STRIPE_PRICE_STARTER and STRIPE_PRICE_PRO):
     raise ImproperlyConfigured("STRIPE_SECRET_KEY needs STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_STARTER and STRIPE_PRICE_PRO too.")
 
-REMINDER_HOUR =int(os.environ.get("REMINDER_HOUR", "18"))  # evening-before shift reminders, business local time
+# Safety net against runaway SMS bills (a bug, a loop, abuse): texts per business per day.
+MAX_TEXTS_PER_BUSINESS_PER_DAY = int(os.environ.get("MAX_TEXTS_PER_BUSINESS_PER_DAY", "300"))
+
+# Keep the Django admin off the default /admin/ path that bots scan.
+ADMIN_URL = os.environ.get("DJANGO_ADMIN_URL", "admin").strip("/") + "/"
+
+REMINDER_HOUR = int(os.environ.get("REMINDER_HOUR", "18"))  # evening-before shift reminders, business local time
 SCHEDULE_UPDATE_DELAY_SECONDS = 120  # wait so several quick rota edits go out as one text
 
 EMAIL_BACKEND = os.environ.get(
@@ -191,7 +207,11 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "ShiftBrain <rota@shif
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_SSL_REDIRECT = env_bool("DJANGO_SSL_REDIRECT", True)
+    # Off by default: Render/Railway enforce HTTPS at their edge, and the Next.js server calls Django
+    # over the private network in plain HTTP — a redirect there would break every API call.
+    SECURE_SSL_REDIRECT = env_bool("DJANGO_SSL_REDIRECT", False)
+    SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+    X_FRAME_OPTIONS = "DENY"
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SESSION_COOKIE_SECURE = True

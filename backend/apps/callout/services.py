@@ -40,6 +40,8 @@ SICK_BY_TEXT_WINDOW = timedelta(hours=48)
 YES_WORDS = {"YES", "Y", "YEP", "YEAH", "YUP", "OK", "OKAY", "SURE"}
 NO_WORDS = {"NO", "N", "NOPE", "NAH"}
 SICK_WORDS = {"SICK", "ILL", "UNWELL", "CANT", "CANNOT"}
+STOP_WORDS = {"STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"}  # Twilio's standard opt-out keywords
+START_WORDS = {"START", "UNSTOP"}
 
 
 class CalloutError(Exception):
@@ -97,7 +99,9 @@ def problems_for(staff: StaffMember, shift: Shift) -> list[str]:
 
 
 def _lock(callout_id: int) -> Callout:
-    return Callout.objects.select_for_update().select_related("shift__schedule__business", "staff").get(pk=callout_id)
+    # of=("self",): lock only the callout row. Postgres refuses FOR UPDATE across the nullable `staff`
+    # join (SQLite ignores row locks entirely, so only Postgres catches this).
+    return Callout.objects.select_for_update(of=("self",)).select_related("shift__schedule__business", "staff").get(pk=callout_id)
 
 
 # ---------- the agent ----------
@@ -106,7 +110,7 @@ def _lock(callout_id: int) -> Callout:
 def start_callout(shift: Shift, staff: StaffMember, reason: str = "", via: str = Callout.Via.LINK, now: datetime | None = None) -> Callout:
     now = now or timezone.now()
     with transaction.atomic():
-        shift = Shift.objects.select_for_update().select_related("schedule__business").get(pk=shift.pk)
+        shift = Shift.objects.select_for_update(of=("self",)).select_related("schedule__business").get(pk=shift.pk)
         existing = shift.callouts.filter(status__in=Callout.ACTIVE).first()
         if existing:
             return existing  # tapped twice, or texted after tapping
@@ -202,7 +206,7 @@ def respond(request_id: int, yes: bool, now: datetime | None = None) -> tuple[st
     with transaction.atomic():
         callout_id = CalloutRequest.objects.values_list("callout_id", flat=True).get(pk=request_id)
         callout = _lock(callout_id)  # lock the callout first: two YESes at once get served one after the other
-        req = CalloutRequest.objects.select_for_update().select_related("staff").get(pk=request_id)
+        req = CalloutRequest.objects.select_for_update(of=("self",)).select_related("staff").get(pk=request_id)
         shift = callout.shift
         if req.response != CalloutRequest.Response.PENDING:
             return "already", "You've already replied - thanks."
@@ -282,6 +286,12 @@ def handle_inbound(phone: str, body: str, message_id: str, channel: str = Notifi
     Returns what happened (for logs/tests). Replies go out through the normal (deduped) pipeline."""
     word = _first_word(body)
     reply_key = f"reply:{message_id}"
+
+    # Opt-out keywords (Twilio sends its own confirmation; texting someone after STOP is blocked anyway).
+    if word in STOP_WORDS | START_WORDS:
+        StaffMember.objects.filter(phone=phone).update(sms_opt_out=word in STOP_WORDS)
+        return "opted-out" if word in STOP_WORDS else "opted-in"
+
     staff_list = list(StaffMember.objects.filter(phone=phone, is_active=True).select_related("business"))
 
     def reply(staff: StaffMember, text: str):

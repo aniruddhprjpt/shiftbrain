@@ -1,6 +1,8 @@
+from django.conf import settings
 from django.contrib import admin
-from django.http import JsonResponse
 from django.urls import include, path
+
+from config.views import health
 
 from apps.availability.views import PortalAvailabilityView, PortalTimeOffDetailView, PortalTimeOffView
 from apps.callout.views import PortalCalloutView, PortalCoverAnswerView, PortalCoverRequestsView
@@ -19,9 +21,12 @@ portal_urls = [
     path("cover-requests/<int:pk>/", PortalCoverAnswerView.as_view(), name="portal-cover-answer"),
 ]
 
+handler404 = "config.views.not_found"
+handler500 = "config.views.server_error"
+
 urlpatterns = [
-    path("admin/", admin.site.urls),
-    path("api/health/", lambda request: JsonResponse({"status": "ok"})),
+    path(settings.ADMIN_URL, admin.site.urls),
+    path("api/health/", health),
     path("api/auth/", include("apps.accounts.urls")),
     path("api/staff/", include("apps.staff.urls")),
     path("api/availability/", include("apps.availability.urls")),

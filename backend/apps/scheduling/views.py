@@ -79,6 +79,10 @@ class ShiftTemplateViewSet(viewsets.ModelViewSet):
 class ScheduleViewSet(viewsets.GenericViewSet):
     permission_classes = [HasBusiness]
 
+    def get_throttles(self):
+        self.throttle_scope = "generate" if self.action == "generate" else None
+        return super().get_throttles()
+
     def get_queryset(self):
         return Schedule.objects.filter(business_id=self.request.user.business_id)
 

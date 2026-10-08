@@ -37,6 +37,7 @@ class StaffMember(models.Model):
     magic_token = models.CharField(max_length=64, unique=True, default=generate_magic_token, editable=False)
     preferred_channel = models.CharField(max_length=10, choices=Channel.choices, default=Channel.SMS)
     is_active = models.BooleanField(default=True)
+    sms_opt_out = models.BooleanField(default=False, help_text="Texted STOP: no texts or WhatsApp until they text START.")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
