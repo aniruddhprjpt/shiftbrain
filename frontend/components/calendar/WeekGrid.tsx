@@ -147,7 +147,7 @@ function Pill({ shift, onClick }: { shift: ScheduleShift; onClick: () => void })
     >
       {/* The name is what owners scan for, so it never truncates before the role does. */}
       <span className="shrink-0">{shift.staff_name?.split(" ")[0]}</span>
-      {role && <span className="min-w-0 truncate font-normal capitalize opacity-70">· {role}</span>}
+      {role && <span className="hidden min-w-0 truncate font-normal capitalize opacity-70 sm:inline">· {role}</span>}
       {shift.is_override && <span className="ml-auto opacity-60" aria-label="Set by you">✎</span>}
       {warn && <span className={`${shift.is_override ? "" : "ml-auto"} text-danger`} aria-label="Has a warning">!</span>}
     </button>

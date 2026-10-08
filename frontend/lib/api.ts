@@ -79,6 +79,7 @@ export interface StaffMember {
   seniority_level: number;
   preferred_channel: Channel;
   is_active: boolean;
+  sms_opt_out: boolean; // texted STOP — we email instead
   magic_link: string;
   created_at: string;
 }

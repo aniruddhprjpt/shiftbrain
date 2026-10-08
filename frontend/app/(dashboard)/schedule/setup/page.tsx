@@ -83,7 +83,7 @@ function TemplateRow({ template: t }: { template: ShiftTemplate }) {
   const overnight = t.end_time <= t.start_time;
   return (
     <li className="flex items-center gap-3 py-2.5">
-      <span className="w-36 font-medium tabular-nums">
+      <span className="w-28 shrink-0 font-medium tabular-nums sm:w-36">
         {formatTime(t.start_time)}–{formatTime(t.end_time)}
         {overnight && <span className="ml-1 text-xs font-normal text-ink-muted">(next day)</span>}
       </span>

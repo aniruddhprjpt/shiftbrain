@@ -69,6 +69,11 @@ function StaffRow({ staff }: { staff: StaffMember }) {
             {staff.name}
           </Link>
           {!staff.is_active && <span className="ml-2 rounded-full bg-line px-2 py-0.5 text-xs text-ink-muted">Former</span>}
+          {staff.sms_opt_out && (
+            <span className="ml-2 rounded-full bg-warning-soft px-2 py-0.5 text-xs text-[#B45309]" title="They texted STOP. We'll email them if we have an address; they can text START to turn texts back on.">
+              Texts off
+            </span>
+          )}
           <p className="truncate text-sm text-ink-muted">
             {[staff.phone && formatUkPhone(staff.phone), `${gbp.format(Number(staff.hourly_rate))}/hr`, `max ${staff.max_hours_week}h`]
               .filter(Boolean)
