@@ -1,12 +1,14 @@
 # Render Blueprint — https://render.com/docs/blueprint-spec
+# The BACKEND: Postgres, Redis, Django API, Celery worker, Celery beat. The website runs on Vercel.
 # New → Blueprint → pick this repo. Then fill in the `sync: false` values in the dashboard.
-# Plans are the smallest paid ones that don't sleep; adjust to taste.
+# Everything in Frankfurt (EU) — the privacy policy says so. Plans: smallest that don't sleep; check Render's current pricing.
 
 databases:
   - name: shiftbrain-db
     databaseName: shiftbrain
     user: shiftbrain
     postgresMajorVersion: "16"
+    region: frankfurt
     plan: basic-256mb
 
 envVarGroups:
@@ -19,10 +21,10 @@ envVarGroups:
       - key: DJANGO_ADMIN_URL
         generateValue: true # unguessable admin path; read it from the dashboard
       - key: FRONTEND_URL
-        sync: false # e.g. https://shiftbrain.co.uk
+        sync: false # the Vercel site, e.g. https://shiftbrain.vercel.app — magic links point here
       - key: PUBLIC_API_URL
         sync: false # e.g. https://api.shiftbrain.co.uk — Twilio/Stripe webhooks hit this
-      # Browser → Render edge → Next.js → Render edge → Django: two hops append to X-Forwarded-For.
+      # Browser → Vercel → Next.js server → Render edge → Django: two hops append to X-Forwarded-For.
       - key: DRF_NUM_PROXIES
         value: "2"
       - key: SMS_BACKEND
@@ -33,14 +35,10 @@ envVarGroups:
         sync: false
       - key: TWILIO_FROM_NUMBER
         sync: false
-      - key: STRIPE_SECRET_KEY
-        sync: false
-      - key: STRIPE_WEBHOOK_SECRET
-        sync: false
-      - key: STRIPE_PRICE_STARTER
-        sync: false
-      - key: STRIPE_PRICE_PRO
-        sync: false
+      # Paid plans are off ("early access": everything free). To launch them later: set this to "1"
+      # and add STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_STARTER, STRIPE_PRICE_PRO.
+      - key: BILLING_ENABLED
+        value: "0"
       - key: EMAIL_HOST
         sync: false
       - key: EMAIL_HOST_USER
@@ -53,11 +51,13 @@ envVarGroups:
 services:
   - type: keyvalue
     name: shiftbrain-redis
+    region: frankfurt
     plan: starter
     ipAllowList: [] # private network only
 
   - type: web
     name: shiftbrain-api
+    region: frankfurt
     runtime: docker
     dockerfilePath: ./Dockerfile
     dockerContext: .
@@ -75,6 +75,7 @@ services:
 
   - type: worker
     name: shiftbrain-worker
+    region: frankfurt
     runtime: docker
     dockerfilePath: ./Dockerfile
     dockerContext: .
@@ -90,6 +91,7 @@ services:
   # Exactly one beat instance — two would send every reminder twice (dedupe would catch it, but still).
   - type: worker
     name: shiftbrain-beat
+    region: frankfurt
     runtime: docker
     dockerfilePath: ./Dockerfile
     dockerContext: .
@@ -102,14 +104,3 @@ services:
         fromDatabase: { name: shiftbrain-db, property: connectionString }
       - key: REDIS_URL
         fromService: { type: keyvalue, name: shiftbrain-redis, property: connectionString }
-
-  - type: web
-    name: shiftbrain-web
-    runtime: docker
-    dockerfilePath: ./frontend/Dockerfile
-    dockerContext: ./frontend
-    plan: starter
-    healthCheckPath: /
-    envVars:
-      - key: API_URL
-        sync: false # the API's https URL, e.g. https://shiftbrain-api.onrender.com
