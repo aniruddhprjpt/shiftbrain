@@ -9,7 +9,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-App: http://localhost:3000 · API: http://localhost:8000 · Admin: http://localhost:8000/admin
+App: http://localhost:3000 · API: http://localhost:8000 · Admin: http://localhost:8000/admin (ports are `WEB_PORT` / `API_PORT` in `.env`)
 
 ## Run without Docker
 
@@ -64,10 +64,32 @@ cd frontend && npm run typecheck
 - Models live in the database (`demand_models`), not on disk. Retrained after each upload and every Monday 03:00 (`beat`).
 - Forecasts tint the rota grid, drive "busy/quiet" staffing suggestions, and make the generator fill busy shifts first when short-staffed. With no data, all of this is simply off.
 
-## Deploy (Render / Railway)
+## Deploy
 
-- API: root `Dockerfile`, release command `python manage.py migrate`, health check `/api/health/`.
-- Worker: same image, command `celery -A config worker -l info`.
-- Beat (exactly one instance): same image, command `celery -A config beat -l info`.
-- Web: `frontend/Dockerfile`, set `API_URL` to the API's internal URL.
-- Set `DJANGO_DEBUG=0`, a real `DJANGO_SECRET_KEY`, `DATABASE_URL`, `REDIS_URL`, `FRONTEND_URL`, `DJANGO_ALLOWED_HOSTS`.
+### Render (recommended — `render.yaml` is included)
+
+1. Push this repo to GitHub, then in Render: **New → Blueprint** → pick the repo. It creates Postgres, Redis, the API, a Celery worker, Celery beat (exactly one) and the Next.js web service.
+2. Fill in the values marked `sync: false`: `FRONTEND_URL`, `PUBLIC_API_URL`, `API_URL` (on the web service — the API's https URL), Twilio, Stripe and SMTP settings.
+3. Point your domains at the two web services (e.g. `shiftbrain.co.uk` → web, `api.shiftbrain.co.uk` → API) and update `FRONTEND_URL` / `PUBLIC_API_URL` / `API_URL` to match.
+4. Twilio: set the number's *Messaging webhook* to `PUBLIC_API_URL/api/notifications/twilio/inbound/`.
+5. Stripe: add a webhook to `PUBLIC_API_URL/api/billing/webhook/` (`checkout.session.completed`, `customer.subscription.*`) and enable the Customer Portal.
+6. The Django admin lives at the random `DJANGO_ADMIN_URL` Render generates. Create a superuser from the API's shell: `python manage.py createsuperuser`.
+
+Migrations run automatically before each deploy (`preDeployCommand`). Health check: `/api/health/` (fails if the database is unreachable).
+
+### Elsewhere (Railway, Fly, a VPS)
+
+Same five processes from two images: root `Dockerfile` (API: default command; worker: `celery -A config worker -l info`; beat: `celery -A config beat -l info`, **one instance only**) and `frontend/Dockerfile` (web). Run `python manage.py migrate` on release. Required env: `DJANGO_DEBUG=0`, `DJANGO_SECRET_KEY`, `DATABASE_URL`, `REDIS_URL`, `FRONTEND_URL`, `DJANGO_ALLOWED_HOSTS`, and `API_URL` for the web service. Set `DRF_NUM_PROXIES` to the number of proxies that append to `X-Forwarded-For` in front of Django (Render: 2).
+
+### Try production mode locally
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build
+```
+
+## Security & limits
+
+- Security headers on every page (CSP, HSTS in production, `X-Frame-Options: DENY`, no-referrer on magic links).
+- Rate limits: login 10/min per IP and 20/hour per account, magic links 60/min per IP, rota generation 30/min, CSV uploads 20/hour, 600/min overall.
+- Texts: at most `MAX_TEXTS_PER_BUSINESS_PER_DAY` (300) per business per day; staff who text **STOP** get email instead until they text **START**.
+- Tests run on Postgres in CI (`.github/workflows/ci.yml`) — SQLite ignores row locks, so it can hide real bugs.
