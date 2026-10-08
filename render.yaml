@@ -39,8 +39,9 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/health/
-    # Free instances have 512 MB: one process with threads. Migrations run on start (no pre-deploy step on free).
-    dockerCommand: sh -c "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile -"
+    # backend/start.sh: migrates, then gunicorn. Free instances have 512 MB, so 1 worker (Render sets
+    # WEB_CONCURRENCY=1) x 4 threads. No quotes here: Render passes start commands through with quotes intact.
+    dockerCommand: sh start.sh
     envVars:
       - fromGroup: shiftbrain-backend
       # Render asks for these when you create the Blueprint (it only prompts for values on a service, not in a group).

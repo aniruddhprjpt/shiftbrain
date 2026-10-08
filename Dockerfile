@@ -18,5 +18,5 @@ RUN DJANGO_DEBUG=1 python manage.py collectstatic --noinput \
 USER app
 
 EXPOSE 8000
-# Run `python manage.py migrate` as the platform's release/pre-deploy command.
-CMD ["sh", "-c", "gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${WEB_CONCURRENCY:-3} --access-logfile -"]
+# Migrates then starts gunicorn. Env: PORT, WEB_CONCURRENCY (workers), GUNICORN_THREADS, MIGRATE_ON_START=0 to skip.
+CMD ["sh", "start.sh"]
