@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/ui/Button";
 import { heat, staffColor } from "@/lib/colors";
 import { COMPARISON, PLANS } from "@/lib/plans";
+import { BILLING_ENABLED } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: { absolute: "ShiftBrain — AI staff rotas for cafes, restaurants, shops & salons" },
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
     "Stop building rotas. ShiftBrain collects your team's availability, builds a fair, legal rota in one click, and finds sick cover by text. From £19/month. 14-day free trial, no card.",
 };
 
-const CTA = "Start free — 14 days, no card";
+const CTA = BILLING_ENABLED ? "Start free — 14 days, no card" : "Start free — early access";
 
 export default function Home() {
   return (
@@ -224,13 +225,24 @@ function Pricing() {
     <section id="pricing" className="scroll-mt-8 border-t border-line bg-white py-20">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         <h2 className="text-center text-3xl font-bold tracking-tight">Simple pricing</h2>
-        <p className="mt-3 text-center text-ink-muted">Every plan starts with 14 days of Pro, free. No card needed. Cancel anytime.</p>
-        <div className="mt-12 grid gap-6 md:grid-cols-2">
+        {BILLING_ENABLED ? (
+          <p className="mt-3 text-center text-ink-muted">Every plan starts with 14 days of Pro, free. No card needed. Cancel anytime.</p>
+        ) : (
+          <p className="mx-auto mt-4 max-w-xl rounded-btn bg-accent-soft px-4 py-3 text-center text-[15px] text-accent">
+            <span className="font-semibold">Free during early access.</span> Every feature is included while we&apos;re in early access. Paid plans below are
+            coming soon — we&apos;ll give you plenty of notice and never charge without you choosing a plan.
+          </p>
+        )}
+        <div className={`mt-12 grid gap-6 md:grid-cols-2 ${BILLING_ENABLED ? "" : "pointer-events-none select-none opacity-50 grayscale"}`} aria-disabled={!BILLING_ENABLED}>
           {PLANS.map((p) => (
             <div key={p.key} className={`card flex flex-col p-7 ${p.key === "pro" ? "ring-2 ring-accent" : ""}`}>
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-semibold">{p.name}</h3>
-                {p.key === "pro" && <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent">Most popular</span>}
+                {BILLING_ENABLED ? (
+                  p.key === "pro" && <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent">Most popular</span>
+                ) : (
+                  <span className="rounded-full bg-line px-2.5 py-1 text-xs font-medium text-ink-muted">Coming soon</span>
+                )}
               </div>
               <p className="mt-1 text-ink-muted">{p.blurb}</p>
               <p className="mt-6">
@@ -247,14 +259,20 @@ function Pricing() {
                   </li>
                 ))}
               </ul>
-              <ButtonLink href="/signup" variant={p.key === "pro" ? "primary" : "secondary"} className="mt-8 w-full">
-                Start free trial
-              </ButtonLink>
+              {BILLING_ENABLED ? (
+                <ButtonLink href="/signup" variant={p.key === "pro" ? "primary" : "secondary"} className="mt-8 w-full">
+                  Start free trial
+                </ButtonLink>
+              ) : (
+                <span className="mt-8 inline-flex min-h-[44px] w-full items-center justify-center rounded-btn border border-line text-[15px] text-ink-muted">
+                  Coming soon
+                </span>
+              )}
             </div>
           ))}
         </div>
 
-        <div className="mt-14 overflow-x-auto">
+        <div className={`mt-14 overflow-x-auto ${BILLING_ENABLED ? "" : "opacity-50"}`}>
           <table className="w-full min-w-[480px] text-left text-[15px]">
             <caption className="sr-only">Plan comparison</caption>
             <thead>
@@ -293,10 +311,12 @@ function Pricing() {
 
 const FAQ = [
   ["Do my staff need to download an app?", "No. Each person gets a private link that opens in their phone's browser. No account, no password."],
-  ["What happens when the trial ends?", "You choose Starter or Pro. If you don't, your rotas and team stay safe — you just can't build new rotas until you pick a plan."],
+  ...(BILLING_ENABLED
+    ? [["What happens when the trial ends?", "You choose Starter or Pro. If you don't, your rotas and team stay safe — you just can't build new rotas until you pick a plan."]]
+    : [["Is it really free?", "Yes — everything is free during early access. When paid plans arrive we'll tell you well in advance, and we'll never charge you unless you choose a plan."]]),
   ["Does it follow UK employment rules?", "It enforces the Working Time Regulations limits it can check — 48 hours a week and 11 hours' rest between shifts — and flags any rota you change by hand that breaks them."],
   ["Do I need sales data?", "No. Everything works without it. If you upload past sales, ShiftBrain also predicts your busy times."],
-  ["Can I cancel anytime?", "Yes. Monthly billing, no contract. Cancel from your billing page in two clicks."],
+  ...(BILLING_ENABLED ? [["Can I cancel anytime?", "Yes. Monthly billing, no contract. Cancel from your billing page in two clicks."]] : []),
 ];
 
 function Faq() {
@@ -339,10 +359,19 @@ function SiteFooter() {
     <footer className="border-t border-line bg-white">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>© {new Date().getFullYear()} ShiftBrain</p>
-        <nav className="flex gap-5">
+        <nav className="flex flex-wrap gap-x-5 gap-y-2">
           <a href="#pricing" className="hover:text-ink">
             Pricing
           </a>
+          <Link href="/privacy" className="hover:text-ink">
+            Privacy
+          </Link>
+          <Link href="/cookies" className="hover:text-ink">
+            Cookies
+          </Link>
+          <Link href="/terms" className="hover:text-ink">
+            Terms
+          </Link>
           <Link href="/login" className="hover:text-ink">
             Log in
           </Link>

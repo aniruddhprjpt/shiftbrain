@@ -6,6 +6,8 @@ const API_URL = (process.env.API_URL ?? "http://localhost:8000").replace(/\/$/, 
 // Keeps dashboard sessions alive: swaps an expired access token for a fresh one
 // before the page renders, so server components always see a valid token.
 export async function middleware(req: NextRequest) {
+  // Website deployed before the backend: there's no app to show yet.
+  if (!process.env.API_URL) return NextResponse.redirect(new URL("/login", req.url));
   const access = req.cookies.get(ACCESS_COOKIE)?.value;
   if (!isTokenExpired(access)) return NextResponse.next();
 

@@ -35,7 +35,9 @@ export default async function BillingPage({ searchParams }: { searchParams: { ch
 
       <CurrentPlan b={b} />
 
-      {(b.is_trial || !b.active) && (
+      {!b.billing_enabled && <ComingSoonPlans />}
+
+      {b.billing_enabled && (b.is_trial || !b.active) && (
         <section aria-labelledby="choose-heading" className="space-y-4">
           <h2 id="choose-heading" className="text-lg font-semibold">
             {b.active ? "Choose your plan" : "Choose a plan to keep going"}
@@ -81,10 +83,41 @@ export default async function BillingPage({ searchParams }: { searchParams: { ch
   );
 }
 
+function ComingSoonPlans() {
+  return (
+    <section aria-labelledby="soon-heading" className="space-y-4">
+      <h2 id="soon-heading" className="text-lg font-semibold">
+        Paid plans <span className="ml-1 rounded-full bg-line px-2 py-0.5 align-middle text-xs font-medium text-ink-muted">Coming soon</span>
+      </h2>
+      <div className="pointer-events-none grid select-none gap-5 opacity-50 grayscale md:grid-cols-2" aria-disabled>
+        {PLANS.map((p) => (
+          <div key={p.key} className="card flex flex-col p-6">
+            <h3 className="text-lg font-semibold">{p.name}</h3>
+            <p className="mt-2">
+              <span className="text-3xl font-bold">£{p.price}</span>
+              <span className="text-ink-muted"> / month</span>
+            </p>
+            <ul className="mt-4 flex-1 space-y-2 text-sm">
+              {p.features.map((f) => (
+                <li key={f}>✓ {f}</li>
+              ))}
+            </ul>
+            <span className="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-btn border border-line text-ink-muted">Coming soon</span>
+          </div>
+        ))}
+      </div>
+      <p className="text-sm text-ink-muted">We&apos;ll email you well before paid plans start, and we&apos;ll never charge you unless you choose one.</p>
+    </section>
+  );
+}
+
 function CurrentPlan({ b }: { b: Billing }) {
   let title: string;
   let detail: string;
-  if (b.is_trial) {
+  if (b.early_access) {
+    title = "Early access — everything included";
+    detail = "ShiftBrain is free while we're in early access. Every feature, up to 50 staff.";
+  } else if (b.is_trial) {
     title = "Free trial — everything in Pro";
     detail = `${b.days_left_in_trial} day${b.days_left_in_trial === 1 ? "" : "s"} left${b.trial_ends_at ? ` (ends ${longDate.format(new Date(b.trial_ends_at))})` : ""}.`;
   } else if (b.active) {

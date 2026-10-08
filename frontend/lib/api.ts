@@ -34,6 +34,7 @@ export interface Access {
   active: boolean;
   staff_limit: number;
   features: Feature[];
+  early_access: boolean; // billing switched off: everything free, nothing expires
 }
 
 export interface Billing extends Access {
@@ -44,6 +45,7 @@ export interface Billing extends Access {
   has_subscription: boolean;
   active_staff: number;
   stripe_configured: boolean;
+  billing_enabled: boolean;
   plans: { key: "starter" | "pro"; name: string; price_gbp: number; staff_limit: number }[];
 }
 

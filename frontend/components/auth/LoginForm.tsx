@@ -5,9 +5,9 @@ import { useFormState } from "react-dom";
 import { AuthCard } from "@/components/layout/AuthCard";
 import { Field, FormError } from "@/components/ui/Field";
 import { SubmitButton } from "@/components/ui/SubmitButton";
-import { loginAction, type AuthFormState } from "../actions";
+import { loginAction, type AuthFormState } from "@/app/(marketing)/actions";
 
-export default function LoginPage() {
+export function LoginForm() {
   const [state, action] = useFormState<AuthFormState, FormData>(loginAction, {});
   return (
     <AuthCard

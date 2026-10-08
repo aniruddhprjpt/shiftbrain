@@ -12,6 +12,13 @@ const NAV = [
 
 function PlanBadge({ business }: { business: Business }) {
   const a = business.access;
+  if (a.early_access) {
+    return (
+      <Link href="/settings/billing" className="mb-3 block rounded-btn bg-accent-soft px-3 py-2 text-sm text-accent transition-colors hover:bg-accent/15">
+        Early access · <span className="font-medium">free</span>
+      </Link>
+    );
+  }
   if (a.is_trial) {
     const d = a.days_left_in_trial ?? 0;
     return (

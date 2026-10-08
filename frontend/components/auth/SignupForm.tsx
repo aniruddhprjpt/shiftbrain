@@ -5,7 +5,8 @@ import { useFormState } from "react-dom";
 import { AuthCard } from "@/components/layout/AuthCard";
 import { Field, FormError } from "@/components/ui/Field";
 import { SubmitButton } from "@/components/ui/SubmitButton";
-import { signupAction, type AuthFormState } from "../actions";
+import { BILLING_ENABLED } from "@/lib/site";
+import { signupAction, type AuthFormState } from "@/app/(marketing)/actions";
 
 const BUSINESS_TYPES = [
   ["cafe", "Cafe"],
@@ -15,13 +16,13 @@ const BUSINESS_TYPES = [
   ["other", "Something else"],
 ] as const;
 
-export default function SignupPage() {
+export function SignupForm() {
   const [state, action] = useFormState<AuthFormState, FormData>(signupAction, {});
   const err = state.fieldErrors ?? {};
   return (
     <AuthCard
-      title="Start your free trial"
-      subtitle="14 days of everything. No card needed."
+      title={BILLING_ENABLED ? "Start your free trial" : "Create your account"}
+      subtitle={BILLING_ENABLED ? "14 days of everything. No card needed." : "Free during early access. No card needed."}
       footer={
         <>
           Already have an account?{" "}
@@ -49,6 +50,17 @@ export default function SignupPage() {
         <SubmitButton pendingText="Creating your account…" className="w-full">
           Create account
         </SubmitButton>
+        <p className="text-center text-xs text-ink-muted">
+          By creating an account you agree to our{" "}
+          <Link href="/terms" className="underline hover:text-ink">
+            terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="underline hover:text-ink">
+            privacy policy
+          </Link>
+          .
+        </p>
       </form>
     </AuthCard>
   );

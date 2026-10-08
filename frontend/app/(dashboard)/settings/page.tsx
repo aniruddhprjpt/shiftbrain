@@ -37,7 +37,7 @@ export default async function SettingsPage() {
           <span>
             <span className="block font-medium">Plan & billing</span>
             <span className="text-sm text-ink-muted">
-              {me.business.access.is_trial ? "Free trial" : (me.business.access.plan_name ?? "No active plan")}
+              {me.business.access.early_access ? "Early access — free" : me.business.access.is_trial ? "Free trial" : (me.business.access.plan_name ?? "No active plan")}
             </span>
           </span>
           <span className="text-ink-faint" aria-hidden>
